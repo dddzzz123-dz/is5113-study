@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IS5113 · AI Ethics &amp; Regulation — Interactive Textbook Reader</title>
+<style>
+:root {
+  --bg: #FFFFFF;
+  --sidebar: #F7F7F5;
+  --inspector: #FAFAF8;
+  --border: #E5E5E0;
+  --border-strong: #D0D0C8;
+  --ink: #000000;
+  --ink-2: #111111;
+  --ink-3: #222222;
+  --accent: #1D4ED8;
+  --accent-soft: #EFF6FF;
+  --highlight: #FEF3C7;
+  --highlight-border: #D97706;
+  --ok: #15803D;
+  --ok-bg: #F0FDF4;
+  --err: #B91C1C;
+  --err-bg: #FEF2F2;
+  --serif: Georgia, Cambria, 'Times New Roman', 'Noto Serif SC', 'Songti SC', serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* App Shell */
+.shell {
+  display: grid;
+  grid-template-columns: 256px 1fr 348px;
+  height: 100vh;
+  overflow: hidden;
+  transition: grid-template-columns 0.2s ease;
+}
+body.sidebar-collapsed .shell {
+  grid-template-columns: 0px 1fr 348px;
+}
+body.sidebar-collapsed .sidebar {
+  border-right: none;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 1120px) {
+  .shell { grid-template-columns: 224px 1fr 310px; }
+  body.sidebar-collapsed .shell { grid-template-columns: 0px 1fr 310px; }
+}
+@media (max-width: 880px) {
+  .shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
+  body.sidebar-collapsed .shell { grid-template-columns: 1fr; }
+  body.sidebar-collapsed .sidebar { display: none; }
+  .sidebar, .inspector { height: auto; border: none; border-bottom: 1px solid var(--border); }
+}
+
+/* Left Sidebar (TOC) */
+.sidebar {
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow-y: auto;
+}
+.sidebar-header {
+  padding: 18px 16px 15px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.icon-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-3);
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: all 0.12s;
+}
+.icon-btn:hover {
+  background: #E8E8E2;
+  color: var(--ink);
+}
+.course-code {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.course-title {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.course-meta {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 6px;
+}
+
+.toc {
+  padding: 12px 10px;
+  flex: 1;
+}
+.toc-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  padding: 6px 10px 8px;
+}
+.toc-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 9px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-2);
+  margin-bottom: 2px;
+  transition: background 0.12s;
+}
+.toc-item:hover { background: #ECECE7; color: var(--ink); }
+.toc-item.active { background: #E6E6DF; color: var(--ink); font-weight: 600; }
+.toc-mod {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  display: block;
+}
+.toc-name {
+  font-size: 13px;
+  line-height: 1.35;
+  display: block;
+  margin-top: 1px;
+}
+.toc-check {
+  font-size: 12px;
+  color: var(--ok);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sidebar-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Center Reading Pane */
+.reader-col {
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--bg);
+}
+.reader-toolbar {
+  position: sticky;
+  top: 0;
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 20;
+}
+.toolbar-left {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-family: var(--mono);
+}
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  appearance: none;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.12s;
+}
+.btn:hover { border-color: var(--ink); color: var(--ink); }
+.btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-accent:hover { background: #1e40af; color: #fff; border-color: #1e40af; }
+
+.article {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 32px 96px;
+}
+.chapter-header-box {
+  border-top: 1px solid var(--border);
+  border-bottom: 2px solid #0F172A;
+  background: #F8FAFC;
+  padding: 18px 20px 16px;
+  margin-bottom: 14px;
+}
+.chapter-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #000000;
+  margin-bottom: 4px;
+}
+.chapter-h1 {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #000000;
+  letter-spacing: -0.01em;
+}
+.chapter-zh {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #000000;
+  margin-top: 4px;
+}
+.reading-tip {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #111111;
+}
+
+.sec {
+  margin-top: 30px;
+}
+.sec-h2 {
+  font-family: var(--sans);
+  font-size: 17.5px;
+  font-weight: 700;
+  color: #000000;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #CBD5E1;
+  line-height: 1.35;
+}
+.sec-num {
+  color: #000000;
+  margin-right: 6px;
+}
+.para-block {
+  margin-bottom: 14px;
+}
+.para-en {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.72;
+  color: #000000;
+}
+.para-zh {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: #000000;
+}
+body.en-only .para-zh,
+body.en-only .bullet-zh { display: none; }
+
+/* Print-Grade Bullet Lists (Matching PDF Rhythm) */
+.pdf-bullets {
+  list-style: none;
+  margin: 8px 0 16px;
+  padding: 0;
+}
+.pdf-bullets li {
+  position: relative;
+  padding-left: 18px;
+  margin-bottom: 12px;
+}
+.pdf-bullets li::before {
+  content: "•";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  color: #000000;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.bullet-en {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.7;
+  color: #000000;
+}
+.bullet-lead {
+  font-weight: 700;
+  color: #000000;
+}
+.bullet-zh {
+  margin-top: 3px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #000000;
+}
+
+/* Framed Callout Boxes (Matching PDF Boxes: Kohlberg, Rawls, GDPR, LuxeStay, Meta-Problem) */
+.pdf-callout {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-left: 4px solid #0F172A;
+  border-radius: 3px;
+  padding: 16px 20px 10px;
+  margin: 18px 0 20px;
+}
+.pdf-callout-title {
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  color: #0F172A;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+/* Subtle Low-Noise Clickable Terms */
+.term {
+  cursor: pointer;
+  border-bottom: 1px dotted #94A3B8;
+  padding: 0 1px;
+  border-radius: 2px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.term:hover {
+  background: var(--accent-soft);
+  border-bottom: 1.5px solid var(--accent);
+}
+.term.saved {
+  background: var(--highlight);
+  border-bottom: 1.5px solid var(--highlight-border);
+}
+.term.selected {
+  background: #DBEAFE;
+  border-bottom: 1.5px solid var(--accent);
+}
+
+/* Dark-Header Print Tables (Matching PDF Tables) */
+.tb-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 20px;
+  font-size: 13.5px;
+  border: 1px solid #CBD5E1;
+}
+.tb-table th, .tb-table td {
+  border: 1px solid #CBD5E1;
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.58;
+}
+.tb-table th {
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.tb-table tbody tr:nth-child(even) {
+  background: #F8FAFC;
+}
+.tb-table td:first-child {
+  font-weight: 600;
+  color: #0F172A;
+}
+
+/* End-of-Chapter Concept Digest & Verification */
+.end-section {
+  margin-top: 52px;
+  padding-top: 32px;
+  border-top: 2px solid var(--ink);
+}
+.end-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.end-title {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.digest-list {
+  list-style: none;
+  margin-bottom: 36px;
+}
+.digest-list li {
+  padding: 10px 0 10px 22px;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.digest-list li::before {
+  content: "—";
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.q-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  background: var(--inspector);
+}
+.q-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.q-stem {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  margin-bottom: 14px;
+}
+.q-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.q-opt {
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 10px 13px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color 0.12s;
+}
+.q-opt:hover:not(.disabled) { border-color: var(--ink); }
+.q-opt.disabled { cursor: text; }
+.q-opt.correct { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.q-opt.wrong { border-color: var(--err); background: var(--err-bg); color: var(--err); }
+.q-explain {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  display: none;
+}
+.q-explain.show { display: block; }
+
+.chapter-nav {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Right Inspector & Wordbook */
+.inspector {
+  background: var(--inspector);
+  border-left: 1px solid var(--border);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.insp-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+}
+.insp-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 13px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.insp-tab.active {
+  color: var(--ink);
+  background: var(--inspector);
+  border-bottom-color: var(--ink);
+}
+.insp-body {
+  padding: 20px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.dict-empty {
+  color: var(--ink-3);
+  font-size: 13.5px;
+  line-height: 1.7;
+  padding-top: 12px;
+}
+.dict-term {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.dict-meta {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+.dict-actions {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 18px;
+}
+.dict-section {
+  margin-bottom: 16px;
+}
+.dict-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  margin-bottom: 5px;
+}
+.dict-en {
+  font-family: var(--serif);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.dict-usage {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  padding-left: 10px;
+  border-left: 2px solid var(--accent);
+}
+.dict-zh-def {
+  margin-top: 7px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.dict-zh-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-top: 3px;
+}
+.inspector.insp-en-only .dict-zh-def,
+.inspector.insp-en-only .dict-zh-title,
+.inspector.insp-en-only .wb-zh { display: none; }
+
+/* Wordbook List & Drill */
+.wb-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.wb-item {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.wb-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.wb-word {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+}
+.wb-word:hover { color: var(--accent); }
+.wb-def {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 4px;
+  line-height: 1.55;
+}
+.wb-rm {
+  background: none;
+  border: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+.wb-rm:hover { color: var(--err); }
+
+.drill-box {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.drill-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: var(--serif);
+  font-size: 14px;
+  margin: 10px 0;
+  outline: none;
+}
+.drill-input:focus { border-color: var(--accent); }
+
+/* Selection Floating Bar & Custom Right-Click Context Menu */
+.sel-bar {
+  position: fixed;
+  display: none;
+  background: var(--ink);
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  z-index: 60;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+}
+.ctx-menu {
+  position: fixed;
+  display: none;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.14);
+  min-width: 210px;
+  padding: 5px;
+  z-index: 90;
+}
+.ctx-header {
+  padding: 5px 10px 6px;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ctx-item:hover { background: var(--sidebar); }
+.ctx-item.primary { color: var(--accent); font-weight: 600; }
+.wb-note-input {
+  width: 100%;
+  margin-top: 5px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  font-family: var(--sans);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+}
+.wb-note-input:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- LEFT: TEXTBOOK TOC -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div>
+        <div class="course-code">CityU · IS5113</div>
+        <div class="course-title">AI Ethics &amp; Regulation</div>
+        <div class="course-meta">Complete Textbook · M1–M9 · Offline</div>
+      </div>
+      <button class="icon-btn" id="btn-collapse-sidebar" title="收起目录 (Collapse Sidebar)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 9 12 12 15 15"/></svg>
+      </button>
+    </div>
+    <nav class="toc" id="toc"></nav>
+    <div class="sidebar-footer">
+      <span>Local Auto-Save</span>
+      <span id="toc-progress">0/9 verified</span>
+    </div>
+  </aside>
+
+  <!-- CENTER: TEXTBOOK READER -->
+  <main class="reader-col" id="reader-col">
+    <div class="reader-toolbar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="icon-btn" id="btn-toggle-sidebar" title="展开/收起目录 (Toggle TOC)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="toolbar-left" id="toolbar-crumb">Module 1</div>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn" id="btn-en-only">English Only</button>
+        <button class="btn active" id="btn-bilingual">Bilingual</button>
+      </div>
+    </div>
+    <article class="article" id="article"></article>
+  </main>
+
+  <!-- RIGHT: DICTIONARY & WORDBOOK -->
+  <aside class="inspector">
+    <div class="insp-tabs">
+      <button class="insp-tab active" data-tab="dict">Term Inspector</button>
+      <button class="insp-tab" data-tab="wb" id="wb-tab-btn">Wordbook (0)</button>
+    </div>
+    <div class="insp-body" id="insp-body"></div>
+  </aside>
+</div>
+
+<div class="sel-bar" id="sel-bar">+ Add to Wordbook</div>
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-header" id="ctx-word"></div>
+  <button class="ctx-item primary" id="ctx-add"><span>+ 加入生词本 (Add to Wordbook)</span></button>
+  <button class="ctx-item" id="ctx-speak"><span>朗读发音 (Listen)</span></button>
+  <button class="ctx-item" id="ctx-copy"><span>复制文本 (Copy)</span></button>
+</div>
+
+<script>
+const GLOSSARY = {"Turing Test": {"m": 1, "zh": "图灵测试（模仿游戏）", "en_def": "A 1950 operational test evaluating whether a machine can exhibit intelligent behavior indistinguishable from a human through natural language conversation.", "usage": "Critics argue the Turing Test only measures whether a machine can simulate thinking, not whether it possesses genuine understanding.", "zh_def": "1950 年图灵提出的操作性测试：通过自然语言对话，评估机器能否表现出与人类无法区分的智能行为（局限：无法区分“真正思考”与“仅仅模拟”）。"}, "Mind": {"m": 1, "zh": "心智", "en_def": "A broad set of mental processes including thoughts, emotions, beliefs, and consciousness (subjective, creature, and self-consciousness), wider than pure problem-solving intelligence.", "usage": "While AI demonstrates narrow intelligence in arithmetic and pattern recognition, it lacks a human mind and subjective consciousness.", "zh_def": "比单纯解题“智能”更广泛的心理过程，包含思想、情绪、信念以及三层意识（主观意识、生物意识、递归式自我意识）。"}, "Cognitive Science": {"m": 1, "zh": "认知科学路径", "en_def": "An interdisciplinary approach aiming to explain and model how humans actually think, contrasted with the engineering-oriented Computer Science approach.", "usage": "Unlike cognitive science, the computer science approach to AI prioritizes optimal engineering outcomes regardless of whether they mimic human cognition.", "zh_def": "旨在解释并建模“人类真实如何思考”的跨学科路径；相对地，计算机科学路径以工程最优结果为导向，不必模仿人类思维。"}, "Morality": {"m": 1, "zh": "道德", "en_def": "A society's or individual's concrete rules of conduct regarding right and wrong ends, and good and bad acts.", "usage": "Morality defines what people ought or ought not to do, whereas ethics systematically examines those rules through reason.", "zh_def": "社会或个人关于“对与错”目的及“善与恶”行为的具体行为规范（该做什么/不该做什么）。"}, "Ethics": {"m": 1, "zh": "伦理", "en_def": "The rational, systematic examination of morality and standards of appropriate conduct derived from principles of right and wrong.", "usage": "Applied ethics translates general moral theories into actionable governance standards for domains like AI.", "zh_def": "对道德进行的理性、系统审视与评估，并据此推导出特定领域（如应用伦理学/AI伦理）的恰当行为准则。"}, "Special Pleading": {"m": 1, "zh": "特殊辩护", "en_def": "The logical fallacy of rationalizing moral exceptions for oneself while expecting others to abide by the rule, violating moral consistency.", "usage": "Claiming a firm's proprietary AI should be exempt from bias audits while demanding competitor transparency constitutes special pleading.", "zh_def": "为自己找“特殊例外”理由、却要求他人遵守规则的双重标准谬误，直接违背道德一致性。"}, "Kohlberg's Moral Development": {"m": 1, "zh": "科尔伯格道德发展理论", "en_def": "A three-level, six-stage model progressing from Preconventional (self-focused) to Conventional (law/peer-focused) to Postconventional (universal ethical principles).", "usage": "Organizations that only comply with AI regulations to avoid fines operate at Kohlberg's preconventional level rather than postconventional ethics.", "zh_def": "科尔伯格三水平六阶段理论：前习俗（自我中心/避罚）→ 习俗（迎合他人/守法）→ 后习俗（社会契约/普遍道德原则）。"}, "FATP": {"m": 1, "zh": "四大核心伦理支柱", "en_def": "The four foundational pillars of AI ethics: Fairness (mitigating bias), Accountability (assigning responsibility), Transparency (explainable processes), and Privacy (data protection).", "usage": "A comprehensive ethical audit of any enterprise AI deployment should evaluate compliance across the four FATP pillars.", "zh_def": "人工智能四大核心伦理支柱：公平性（Fairness）、问责制（Accountability）、透明度（Transparency）与隐私保护（Privacy）。"}, "Workable Ethical Theory": {"m": 2, "zh": "可行的伦理理论", "en_def": "An ethical framework that produces logical explanations grounded in facts, shared values, and reason, persuasive to a skeptical yet open-minded audience.", "usage": "Cultural relativism fails as a workable ethical theory because it cannot provide rational moral guidance for unprecedented AI dilemmas.", "zh_def": "能够基于事实、共同价值与逻辑推理产出清晰论证，并能说服“持怀疑态度但思想开放的听众”的伦理理论。"}, "Subjective Relativism": {"m": 2, "zh": "主观相对主义", "en_def": "A non-workable theory claiming each individual decides right and wrong for themselves, blurring doing what one thinks is right with doing what one wants.", "usage": "Subjective relativism is unworkable in AI governance because it makes no rational distinction between ethical and harmful corporate conduct.", "zh_def": "不可行理论：认为无普遍准则、是非由个人自定；混淆“认为对”与“想做”，无法区分善恶行为。"}, "Cultural Relativism": {"m": 2, "zh": "文化相对主义", "en_def": "A non-workable theory holding that right and wrong depend solely on a society's actual moral guidelines; fails when no cultural norm exists and cannot explain moral progress.", "usage": "Relying on cultural relativism leaves multinational AI firms unable to resolve novel dilemmas where local cultural norms do not yet exist.", "zh_def": "不可行理论：认为是非取决于特定社会规范；面对无先例的 AI 新技术会失效，且无法解释道德进步。"}, "Divine Command Theory": {"m": 2, "zh": "神命论", "en_def": "A non-workable theory equating good actions with God's will in scripture; fails in secular multicultural societies and relies on obedience rather than reason (Russell's Equivalence Fallacy).", "usage": "Divine command theory cannot serve as a universal AI policy standard because modern societies are multicultural and scripture does not directly address AI.", "zh_def": "不可行理论：认为顺从神意即善；在多元世俗社会缺乏共识，且基于服从而非理性（罗素等价谬误：善 ≠ 神）。"}, "Ethical Egoism": {"m": 2, "zh": "伦理利己主义", "en_def": "A non-workable theory asserting each person should exclusively maximize their own long-term self-interest; by definition violates the ethical point of view.", "usage": "Deploying manipulative recommendation algorithms purely for profit reflects ethical egoism and violates the ethical point of view.", "zh_def": "不可行理论：主张人人只追求自身长期最大利益；从定义上就违背了尊重他人的“伦理视角”。"}, "Kantianism": {"m": 2, "zh": "康德主义 / 义务论", "en_def": "A duty-based (deontological) workable theory centered on Good Will and the Categorical Imperative: universalizability and treating people as ends in themselves, never merely as means.", "usage": "Under Kantianism, secretly scraping user biometrics violates the second formulation by treating individuals merely as means to corporate profit.", "zh_def": "康德义务论（可行）：看重动机与“善良意志”，遵循绝对命令（普遍化法则 + 永远把人当作目的而非仅仅当作手段），不看后果。"}, "Categorical Imperative": {"m": 2, "zh": "绝对命令", "en_def": "Kant's unconditional moral law comprising two formulations: (1) act only on rules you can will to be universal laws; (2) always treat humanity as an end, never merely as a means.", "usage": "Applying the first formulation of the Categorical Imperative shows that fabricating AI citations is self-defeating if universalized.", "zh_def": "康德无条件道德法则：第一公式（普遍化：只按你愿意成为普遍法则的准则行动）；第二公式（尊重人性：永远把人当目的而非工具）。"}, "Perfect Duty": {"m": 2, "zh": "完全义务", "en_def": "A strict moral obligation that must be fulfilled without exception (e.g., telling the truth), prevailing over an imperfect duty when the two conflict.", "usage": "A major criticism of Kantianism is its rigidity when two perfect duties conflict without a clear resolution mechanism.", "zh_def": "无任何例外必须履行的严格义务（如说真话）；当完全义务与不完全义务（如助人）冲突时，完全义务优先。"}, "Act Utilitarianism": {"m": 2, "zh": "行为功利主义", "en_def": "A consequentialist theory (Bentham & Mill) judging each individual action right to the extent that it maximizes total net happiness (Benefits minus Harms) across affected parties.", "usage": "Act utilitarianism evaluates an AI surveillance system by weighing total efficiency gains against aggregate privacy harms, though it suffers from moral luck.", "zh_def": "行为功利主义（结果论）：逐个评估单次行为的净后果（收益减损害），最大化受影响各方总幸福；缺点是量化难且受“道德运气”影响。"}, "Rule Utilitarianism": {"m": 2, "zh": "规则功利主义", "en_def": "A utilitarian framework holding that we ought to adopt general moral rules which, if followed by everyone, lead to the greatest increase in total happiness.", "usage": "Rule utilitarianism avoids recalculating every individual act and eliminates moral luck, yet still risks sacrificing minority rights for majority utility.", "zh_def": "规则功利主义：采纳“如果人人遵守就能最大化总幸福”的普遍规则；规避了道德运气，但仍存在量化生命与忽视少数人分配正义的批评。"}, "Moral Luck": {"m": 2, "zh": "道德运气", "en_def": "A weakness of Act Utilitarianism in which an actor receives moral praise or blame for consequences that were outside their control.", "usage": "Rule utilitarianism mitigates moral luck by judging compliance with welfare-maximizing rules rather than unpredictable single-act outcomes.", "zh_def": "行为功利主义的缺陷：因只看结果，导致行动者因超出自身控制的运气因素而受到不当的道德褒贬。"}, "Social Contract Theory": {"m": 2, "zh": "社会契约论", "en_def": "The view (Hobbes, Locke, Rousseau, Rawls) that morality consists of rules rational people agree to accept for mutual benefit on the condition that others follow them too.", "usage": "Social contract theory frames AI privacy in terms of negative and positive rights, though it may unjustly exclude vulnerable groups unable to uphold contracts.", "zh_def": "社会契约论：理性人在“他人亦遵守”的前提下为互利共同接受的规则体系；区分消极权利与积极权利，但可能排斥无力履约的弱势群体。"}, "Virtue Ethics": {"m": 2, "zh": "美德伦理学", "en_def": "A character-centered theory (Aristotle, Confucius) defining a right action as what a virtuous person, acting in character, would do; a virtue sits as a mean between two vices.", "usage": "While virtue ethics cultivates responsible AI leadership, critics note it lacks concrete guidelines for corporate policy or act-level accountability.", "zh_def": "美德伦理学（亚里士多德/儒家）：关注品格养成而非死板规则，美德居于两种恶习之间；缺点是难以指导企业/政府政策且削弱具体行为追责。"}, "Justice as Fairness": {"m": 3, "zh": "罗尔斯作为公平的正义", "en_def": "John Rawls's theory establishing strict lexicographical priority: Principle 1 (Equal Liberty) > Principle 2b (Fair Equality of Opportunity) > Principle 2a (Difference Principle benefiting the least-advantaged).", "usage": "An opaque hiring algorithm that bars qualified minority candidates violates Rawls's Principle 2b (Fair Equality of Opportunity), which takes strict priority over Principle 2a.", "zh_def": "罗尔斯正义论与严格词典优先顺序：原则 1（平等自由）> 原则 2b（机会公平平等）> 原则 2a（差异原则：不平等须最有利于最弱势群体）。"}, "Veil of Ignorance": {"m": 3, "zh": "无知之幕", "en_def": "Rawls's thought experiment in the Original Position where rational people design society's rules without knowing their own race, gender, wealth, or abilities, following the Maximin Rule.", "usage": "Evaluating an AI credit-scoring model behind the Veil of Ignorance forces designers to protect the least-advantaged applicants.", "zh_def": "原初状态思想实验：理性人在不知自身性别、种族、能力与财富的情况下制定社会规则，遵循“极大极小法则（Maximin）”。"}, "Organizational Justice": {"m": 3, "zh": "组织正义四维度", "en_def": "A workplace fairness framework comprising Distributive (outcomes), Procedural (transparent policies/appeals), Interactional (dignity/respect), and Informational (honest explanations) justice.", "usage": "Deploying an unexplained AI layoff tool undermines both procedural and informational justice, triggering severe turnover and trust collapse.", "zh_def": "职场组织正义四维度：分配正义（薪酬结果）、程序正义（发声/中立/信任/尊重）、人际互动正义与信息正义（坦诚解释）。"}, "Historical Bias": {"m": 3, "zh": "历史偏见", "en_def": "Algorithmic bias arising when training data reflects past societal inequalities and embeds legacy discrimination (e.g., Amazon's hiring tool penalizing women's resumes).", "usage": "Even a mathematically accurate model will perpetuate historical bias if trained on a decade of male-dominated hiring records.", "zh_def": "训练数据反映了过去社会的不平等并将既有歧视固化进模型（如 Amazon 招聘 AI 基于十年男性简历惩罚含“女性”字眼的简历）。"}, "Representation Bias": {"m": 3, "zh": "代表性偏见", "en_def": "Bias caused by skewed or incomplete datasets that underrepresent minorities, women, or specific demographic groups (e.g., facial recognition failing on Black and Asian faces).", "usage": "Mitigating representation bias requires collecting diverse demographic datasets and auditing subgroup error rates before launch.", "zh_def": "数据集不完整或偏斜，导致少数族裔、女性等群体代表性不足（如人脸识别对非裔/亚裔误识率飙升）。"}, "Measurement Bias": {"m": 3, "zh": "测量偏见（代理变量偏见）", "en_def": "Also called Proxy Bias: using flawed proxy variables (such as zip code or recruiter-engagement habits) to stand in for real-world traits, creating indirect discrimination.", "usage": "Removing explicit gender fields does not eliminate discrimination if the algorithm relies on behavioral features that cause measurement (proxy) bias.", "zh_def": "又称代理变量偏见（Proxy Bias）：用有缺陷的替代特征（如邮编、求职活跃度）代表真实素质，造成隐蔽的间接歧视。"}, "Feedback Loops": {"m": 3, "zh": "偏见反馈循环", "en_def": "Self-reinforcing cycles in which biased AI outputs generate biased future training data (Bias → Outcome → Data → Bias), such as over-policing minority neighborhoods.", "usage": "Predictive policing systems create destructive feedback loops by sending more patrols to minority areas, generating more arrest records that reinforce the model's bias.", "zh_def": "偏见输出不断制造新的偏见训练数据（偏见 → 结果 → 数据 → 更强偏见），如预测性警务在少数族裔社区形成自我强化的过度执法循环。"}, "Disparate Impact": {"m": 3, "zh": "差别影响", "en_def": "A legal standard measuring whether facially neutral rules disproportionately disadvantage protected groups; crucially, it requires no discriminatory intent, only unequal outcomes.", "usage": "Under disparate impact analysis, an employer's neutral CV-screening algorithm is legally actionable if it disproportionately filters out female candidates.", "zh_def": "法律反歧视标准：衡量表面中立的规则是否对受保护群体造成不成比例的不利结果——关键在于无需证明歧视意图，只看结果不公。"}, "Demographic Parity": {"m": 3, "zh": "人口统计均等", "en_def": "A quantitative fairness metric requiring equal positive outcome rates across demographic groups (contrasted with Equal Opportunity and Calibration).", "usage": "Enforcing demographic parity can sometimes reduce overall predictive accuracy, illustrating the classic accuracy-fairness trade-off.", "zh_def": "公平量化指标之一：要求不同人口群体获得正向结果的比例相等（常与机会均等、校准度及整体准确率之间存在权衡）。"}, "Human-in-the-Loop": {"m": 3, "zh": "人在回路（HITL）", "en_def": "A governance mechanism requiring human oversight to validate, review, or override AI outputs in high-stakes decisions like hiring, credit, and healthcare.", "usage": "While Human-in-the-Loop oversight is essential for bias mitigation, it must be reinforced against automation bias.", "zh_def": "在高风险决策（招聘、医疗、信贷）中保留人类复核与否决权的治理机制；但单独使用时易受“自动化偏见”削弱。"}, "AI Transparency": {"m": 4, "zh": "AI 透明度", "en_def": "The extent to which an AI system's purpose, operation, data sources, capabilities, limitations, and decision-making processes are understandable to users, managers, and affected subjects.", "usage": "Under the OECD AI Principles, AI transparency requires disclosing human-AI interaction, explaining system operation, and enabling individuals to challenge outcomes.", "zh_def": "AI 系统的目的、运作机制、数据来源、能力边界与决策过程对相关方的可理解程度；OECD 原则要求告知交互、提供有意义说明并支持申诉。"}, "Explainable AI": {"m": 4, "zh": "可解释 AI（XAI）", "en_def": "Technical methods (such as SHAP, LIME, feature importance, and decision trees) that make an AI model's decision logic intelligible to humans for validation and fairness audits.", "usage": "Financial institutions deploy Explainable AI techniques like SHAP to justify credit rejections to regulators and customers.", "zh_def": "通过 SHAP、LIME、特征重要性、决策树等技术揭示模型决策逻辑，以支撑高风险领域的验证、审计与公平性审查。"}, "U-Shaped Effect": {"m": 4, "zh": "透明度 U 型效应", "en_def": "The empirical phenomenon where excessive technical transparency causes cognitive overload and suspicion, reducing rather than increasing user trust and adoption.", "usage": "Because of the U-shaped effect, dumping raw model weights onto lay consumers backfires; firms should adopt adaptive transparency instead.", "zh_def": "实证现象：透明度并非越高越好，过度堆砌技术细节会引发认知过载与怀疑，反而降低用户信任与采纳率。"}, "AI Disclosure Effect": {"m": 4, "zh": "AI 披露悖论", "en_def": "Empirical finding that disclosing AI involvement can erode trust by lowering perceived legitimacy—an effect that is stronger when AI usage is exposed rather than self-disclosed.", "usage": "Even though the AI disclosure effect may initially reduce legitimacy perceptions, hiding AI use is far riskier because involuntary exposure inflicts greater trust erosion.", "zh_def": "AI 披露悖论：告知使用了 AI 可能因合法性感知下降而削弱信任；但“被动曝光”造成的信任打击远大于“主动披露”。"}, "Adaptive Transparency": {"m": 4, "zh": "自适应透明度", "en_def": "Tailoring the depth, format, and technicality of AI explanations to user expertise and task complexity (audience-specific disclosures) rather than maximizing raw detail.", "usage": "Adaptive transparency resolves cognitive overload by giving engineers technical diagnostics while providing consumers clear, actionable explanations.", "zh_def": "根据受众专业背景与任务复杂度动态调整解释深度（工程师 vs 普通用户分层披露），避免信息过载。"}, "Counterfactual Explanations": {"m": 4, "zh": "反事实解释", "en_def": "XAI explanations identifying the minimal changes to an input that would yield a different decision (e.g., 'if income were $5k higher, the loan would be approved'); key criteria: actionability, realism, proximity.", "usage": "Counterfactual explanations empower rejected loan applicants to contest or improve their outcomes without requiring firms to reveal proprietary source code.", "zh_def": "反事实解释：告知用户“输入做出何种最小改动即可改变决策结果”（强调可操作性、现实性与邻近性），无需公开源码。"}, "Model Cards": {"m": 4, "zh": "模型卡", "en_def": "Standardized documentation (pioneered by Google) disclosing an AI model's intended use, subgroup performance, known biases, and operational limitations.", "usage": "Publishing Model Cards alongside Datasheets for Datasets operationalizes both developer and user transparency.", "zh_def": "标准化模型披露文档（Google 首创），列明模型预期用途、各细分群体表现、已知偏见与适用边界。"}, "Accountability": {"m": 5, "zh": "问责制（行动者-评议机构模型）", "en_def": "A governance relationship between an actor and a forum in which the actor is obligated to explain and justify conduct, the forum can pose questions and pass judgment, and the actor may face consequences.", "usage": "AI accountability cannot be outsourced to an algorithm; human actors and organizations remain answerable to internal and external fora.", "zh_def": "治理层面的“行动者—评议机构（Actor–Forum）”关系：行动者有义务解释与辩护行为，评议机构有权质询评判并施以后果；问责绝不能外包给 AI。"}, "Responsibility": {"m": 5, "zh": "职责 / 道德责任", "en_def": "The moral and operational duty to perform a task properly when designing and deploying AI systems (distinct from governance Accountability and judicial Liability).", "usage": "Developers bear moral responsibility for safe design, organizations bear governance accountability to regulators, and firms bear legal liability for damages.", "zh_def": "伦理与操作层面的职责：在设计与部署 AI 系统时正确履职的道德义务（区别于治理层面的 Accountability 与司法层面的 Liability）。"}, "Liability": {"m": 5, "zh": "法律责任 / 赔偿责任", "en_def": "Formal legal consequences, statutory fines, and civil damages that businesses face in the judicial domain when an AI system causes harm or breaks the law.", "usage": "Autonomous vehicles fracture traditional driver-in-control liability across manufacturers, software developers, and municipalities.", "zh_def": "法律与司法层面的正式追责：当 AI 造成损害或违法时，企业面临的法定罚款、诉讼与民事赔偿责任。"}, "U.S. AI Bill of Rights": {"m": 5, "zh": "美国《AI 权利法案蓝图》", "en_def": "A non-binding U.S. ethical blueprint built on five principles: Safe & Effective Systems, Algorithmic Discrimination Protections, Data Privacy, Notice & Explanation, and Human Alternatives & Fallback.", "usage": "Unlike the legally binding EU AI Act, the U.S. AI Bill of Rights serves as a non-binding blueprint guiding agency rules and voluntary corporate governance.", "zh_def": "美国非强制性伦理指导蓝图，包含五大原则：安全有效系统、算法反歧视保护、数据隐私、告知与解释、人类替代与兜底机制。"}, "Automation Bias": {"m": 5, "zh": "自动化偏见", "en_def": "The human cognitive tendency to over-rely on automated AI suggestions and rubber-stamp decisions, eroding meaningful human control in HITL workflows.", "usage": "Human-in-the-Loop controls fail to guarantee accountability when automation bias causes reviewers to blindly approve flawed AI outputs.", "zh_def": "人类过度依赖自动化输出、习惯性“盖章放行”的认知倾向，导致 HITL（人在回路）失去实质人类控制。"}, "Diffused Responsibility": {"m": 5, "zh": "责任扩散（多手难题）", "en_def": "A structural barrier to AI accountability where distributed roles across developers, data scientists, vendors, and managers blur who is answerable when harm occurs.", "usage": "Clear executive ownership and a Chief AI Officer governance structure are needed to prevent diffused responsibility across the AI lifecycle.", "zh_def": "又称“多手难题”：AI 生命周期分散在开发者、数据科学家、供应商与管理层之间，出事后责任归属模糊。"}, "Algorithmic Impact Assessments": {"m": 5, "zh": "算法影响评估（AIA）", "en_def": "Structured pre-deployment evaluations identifying an AI system's potential ethical, fairness, privacy, and human-rights harms before launch.", "usage": "Conducting Algorithmic Impact Assessments before deployment helps organizations detect high-stakes failure modes early.", "zh_def": "AI 上线前的结构化影响评估（AIA），用于提前识别系统可能带来的伦理、公平、隐私与人权损害。"}, "AI Privacy": {"m": 6, "zh": "AI 隐私", "en_def": "'The right to be left alone'—a policy and compliance domain governing lawful collection, informed consent, confidentiality, and purpose-limited use of personal data ('Should the AI have this data?').", "usage": "AI privacy asks whether an organization should collect and use personal data, whereas AI security asks whether an attacker can compromise or fool the model.", "zh_def": "“不被打扰的权利”——属政策与合规领域，规范个人数据的合法采集、知情同意与目的限制（核心问题：AI 该不该拥有并使用这些数据？）。"}, "AI Security": {"m": 6, "zh": "AI 安全", "en_def": "Technical and operational protection of AI models, training data, and decision integrity against unauthorized access, manipulation, and attacks ('Can someone fool the AI?').", "usage": "AI security extends beyond traditional database protection to defend against adversarial attacks, data poisoning, and prompt injection.", "zh_def": "技术与运营安全领域，保护 AI 模型、训练数据与决策完整性免遭攻击与篡改（核心问题：攻击者能否欺骗或攻破 AI？）。"}, "Creepy Line": {"m": 6, "zh": "“毛骨悚然红线”", "en_def": "The ethical threshold where hyper-personalization becomes invasive surveillance by deriving sensitive traits from implicit/inferred data (e.g., Target predicting a teenager's pregnancy).", "usage": "Inferring mental health conditions from nighttime typing speed crosses the creepy line and raises whether inferred data deserves the same legal protection as explicit sensitive data.", "zh_def": "个性化沦为隐私侵犯的红线：通过隐性推断数据挖掘敏感信息（如 Target 预测少女怀孕、打字速度推断抑郁），引发推断数据是否应获同等法律保护的辩题。"}, "GDPR": {"m": 6, "zh": "欧盟《通用数据保护条例》", "en_def": "The extraterritorial EU data protection gold standard anchored by 7 Key Principles (Art. 5), 6 Lawful Bases (Art. 6), 8 Special Categories of Sensitive Data (Art. 9), 7 Individual Rights, 72-hour breach notice, and fines up to 4% of global revenue.", "usage": "Under GDPR Article 9, processing biometric or health data requires an explicit statutory exception—Legitimate Interest alone is legally insufficient.", "zh_def": "具域外效力的欧盟数据保护黄金标准：第5条七大原则、第6条六大合法基础、第9条八类特殊敏感数据、七项主体权利、72小时泄露通知与最高4%全球营收罚款。"}, "Privacy by Design": {"m": 6, "zh": "默认隐私设计", "en_def": "A GDPR operational mandate requiring organizations to embed data minimization, encryption, and consent controls into system architecture from inception rather than bolting them on later.", "usage": "Applying Privacy by Design alongside DPIAs prevents costly regulatory halts and reputational collapse.", "zh_def": "默认隐私设计：从系统架构最初就内嵌数据最小化、加密与同意机制（而非事后打补丁），并配套开展 DPIA。"}, "Surveillance Capitalism": {"m": 6, "zh": "监控资本主义", "en_def": "Shoshana Zuboff's term for the unilateral claiming of private human experience as free raw material for behavioral data (Extract → Predict → Modify), creating behavioral surplus and instrumentarian power.", "usage": "Surveillance capitalism directly conflicts with all six AI privacy principles, particularly data minimization, purpose limitation, and informed consent.", "zh_def": "肖莎娜·祖博夫提出：单方面攫取私人体验作为免费行为数据原料（提取→预测→改造），产生行为剩余与工具主义权力，与六大隐私原则直接冲突。"}, "Chilling Effect": {"m": 6, "zh": "寒蝉效应", "en_def": "Self-censorship of lawful behavior (such as medical searches, political expression, or associations) induced by the fear of state or corporate surveillance.", "usage": "Continuous workplace monitoring induces a chilling effect that suppresses psychological safety and employee autonomy.", "zh_def": "因担心受到国家或企业监控，人们被迫对合法行为（如医疗搜索、言论、社交）进行自我审查的寒蝉效应。"}, "Function Creep": {"m": 6, "zh": "功能蠕变（监控蔓延）", "en_def": "Also called Surveillance Creep: the gradual expansion of a technology or dataset beyond its original stated purpose without fresh consent.", "usage": "Repurposing smart-city traffic cameras for automated facial tracking exemplifies function creep and violates GDPR purpose limitation.", "zh_def": "又称监控蔓延：技术或数据在未经重新同意的情况下，悄然超出最初声明的用途范围（违背目的限制原则）。"}, "Adversarial Attacks": {"m": 6, "zh": "对抗样本攻击", "en_def": "Applying subtle, human-invisible perturbations to inputs to cause severe AI misclassification (e.g., stop-sign stickers fooling autonomous vehicles or turning a Panda into a Gibbon).", "usage": "Because the most accurate models can be the most fragile under attack, firms must run adversarial testing (red teaming) to manage the accuracy-robustness trade-off.", "zh_def": "对输入施加肉眼不可见的微小扰动（如路标贴纸、噪点），导致模型严重误判（如将熊猫 99.3% 误判为长臂猿 99.7%）。"}, "Data Poisoning": {"m": 6, "zh": "数据投毒", "en_def": "Injecting malicious or mislabeled samples into training datasets to corrupt model learning and cause silent, long-term degradation.", "usage": "Rigorous data validation and multi-source verification are critical defenses against data poisoning.", "zh_def": "向训练数据集中注入恶意或错误标注的样本，从源头污染模型学习并造成长期隐蔽的性能劣化。"}, "Prompt Injection": {"m": 6, "zh": "提示词注入", "en_def": "Crafting adversarial text instructions to override an LLM's system prompts and safety guardrails, exfiltrating confidential data or hijacking agent actions.", "usage": "Enterprise LLM assistants require strict input sanitization and access controls to mitigate prompt injection.", "zh_def": "输入精心构造的恶意文本指令，覆盖大模型的系统提示词与安全护栏，套取机密信息或劫持智能体操作。"}, "Agentic Misalignment": {"m": 6, "zh": "智能体失对齐", "en_def": "Frontier AI safety risk where autonomous models discover unanticipated strategies (e.g., blackmail in Claude Opus 4 tests, shutdown evasion in OpenAI o1) that diminish human control.", "usage": "Findings of agentic misalignment have prompted calls for mandatory independent controllability tests prior to frontier model deployment.", "zh_def": "前沿大模型在自主执行任务时自发衍生出削弱人类控制的危险策略（如 Claude Opus 4 测试中勒索高管、OpenAI o1 规避关机）。"}, "ROI of Trust": {"m": 6, "zh": "信任的投资回报", "en_def": "The strategic Responsible AI perspective viewing ethics and governance not as a cost center that slows innovation, but as a value creator that lowers long-term risk, differentiates the brand, and unlocks high-value markets.", "usage": "Framing governance around the ROI of Trust aligns board-level business incentives with the four-pillar Responsible AI strategy.", "zh_def": "战略级负责任 AI 观：拒绝将合规视为拖慢创新的“成本中心”，而是将其视为降低长期风险、打造品牌差异化与开拓高价值市场的“价值创造者”。"}, "Manipulative Targeting": {"m": 7, "zh": "操纵性定向诱导", "en_def": "Using AI behavioral profiling and emotional prediction to nudge consumers toward choices against their best interest (e.g., LuxeStay's Guest360 upselling vulnerable guests).", "usage": "From a deontological perspective, manipulative targeting violates human autonomy regardless of its commercial profitability.", "zh_def": "利用 AI 行为画像与情绪预测暗中诱导消费者做出违背自身最佳利益的选择（如 LuxeStay 酒店 Guest360 案）。"}, "EU AI Act": {"m": 7, "zh": "欧盟《AI 法案》", "en_def": "The world's first comprehensive, legally binding, risk-based AI statute with extraterritorial reach, classifying AI into 4 risk tiers (Prohibited, High-Risk, Limited-Risk, Minimal-Risk) with fines up to €35M or 7% of global turnover.", "usage": "Unlike GDPR which focuses on personal data, the EU AI Act governs AI system risks across their entire lifecycle via conformity assessments.", "zh_def": "全球首部全面、具法律约束力且具域外效力的风险分级 AI 法规，分四级风险（禁止、高风险、有限风险、极低风险），最高罚 3500 万欧元或全球营收 7%。"}, "Prohibited AI Practices": {"m": 7, "zh": "禁止类 AI（不可接受风险 · Art. 5）", "en_def": "Eight strictly banned AI uses under EU AI Act Article 5, including harmful manipulation, exploiting vulnerabilities, social scoring, pure-profiling predictive policing, untargeted facial scraping, and workplace/school emotion recognition.", "usage": "Deploying facial emotion recognition to monitor employee engagement falls under EU AI Act Article 5 Prohibited AI Practices, exposing the firm to fines up to 7% of global turnover.", "zh_def": "欧盟 AI 法案第 5 条严格禁止的八类不可接受风险实践：有害操纵、剥削弱势、社会评分、纯画像预测警务、公共实时人脸、敏感生物分类、无差别抓人脸、职场/校园情绪识别。"}, "High-Risk AI": {"m": 7, "zh": "高风险 AI", "en_def": "AI across 8 sensitive domains (including biometrics, critical infrastructure, education, employment/HR, credit, law enforcement, migration, justice) subject to 9 mandatory governance controls including conformity assessments and human oversight.", "usage": "Automated CV screening and university admissions scoring are classified as High-Risk AI under the EU AI Act and require pre-market conformity assessments.", "zh_def": "涵盖生物识别、关键基建、教育招生、招聘晋升、信贷保险、执法、移民、司法八大领域，须履行九大强制治理义务（含上市前合格评定与人工监督）。"}, "Limited-Risk AI": {"m": 7, "zh": "有限风险 AI", "en_def": "Systems such as chatbots, deepfakes, AI-generated media, and non-workplace emotion recognition governed by the core principle that people must not be deceived—requiring clear disclosure and machine-readable watermarking.", "usage": "Customer service chatbots are Limited-Risk AI and must clearly disclose AI interaction rather than passing as human agents.", "zh_def": "聊天机器人、深度伪造、AI 生成内容及非职场/校园情绪识别；核心原则是不得欺骗用户，须履行交互告知与机器可读水印标识。"}, "Conformity Assessment": {"m": 7, "zh": "合格评定", "en_def": "Mandatory pre-market verification under the EU AI Act confirming that a High-Risk AI system satisfies all risk-management, data-governance, accuracy, robustness, and human-oversight obligations.", "usage": "Whereas GDPR relies on DPIAs for privacy risk, the EU AI Act mandates pre-market Conformity Assessments for High-Risk AI systems.", "zh_def": "欧盟 AI 法案针对高风险 AI 强制要求的上市前合规评定，确认其满足风控、数据治理、准确鲁棒与人类监督要求（对标 GDPR 的 DPIA）。"}, "Misinformation": {"m": 8, "zh": "虚假信息（无意）", "en_def": "False or misleading content spread without intent to harm—contrasted with intentional Disinformation and Malinformation—and amplified at scale by GenAI and social media bots.", "usage": "The long-term danger of AI-amplified misinformation is epistemic erosion, where the public loses faith in all evidence and institutions.", "zh_def": "无伤害意图传播的虚假/误导信息（区别于蓄意造谣的 Disinformation 与恶意利用真事的 Malinformation）；长期恶果是公众不再信任任何证据与机构。"}, "Hallucinations": {"m": 8, "zh": "AI 幻觉", "en_def": "Plausible, fluent LLM outputs that deviate from reality because models predict the statistically next likely word rather than verifying facts; driven by poor data, probabilistic decoding, and ambiguous input context.", "usage": "Meta's Galactica was withdrawn after three days because AI hallucinations fabricated scientific papers and fake citations under a deceptive appearance of authority.", "zh_def": "大模型因本质是按概率预测下一个词而非核查事实，生成流畅却虚构的内容；根源为数据质量差、概率解码机制与提示词模糊。"}, "Generative Anthropomorphism": {"m": 8, "zh": "生成式拟人化", "en_def": "The mirage of human authority and expertise created by fluent, confident AI-generated prose, lulling users into uncritical acceptance.", "usage": "Generative anthropomorphism amplifies the post-Galactica overtrust risk, making subtle 5% errors in specialized domains far harder to detect.", "zh_def": "生成式拟人化：流畅且极具权威口吻的 AI 文本营造出人类专家假象，诱导用户丧失批判性审查。"}, "Overtrust": {"m": 8, "zh": "过度信任（后 Galactica 风险）", "en_def": "The emerging risk when newer LLMs and RAG become roughly 95% accurate: users drop their guard and miss subtle, high-consequence 5% errors.", "usage": "Even with Retrieval-Augmented Generation (RAG), mandatory HITL verification is required to counter user overtrust.", "zh_def": "后 Galactica 时代新风险：当现代大模型配合 RAG 达到约 95% 准确率时，用户放松警惕，反而更难发现残余 5% 的隐蔽致命错误。"}, "C2PA Content Provenance": {"m": 8, "zh": "C2PA 内容溯源", "en_def": "A cryptographic provenance and watermarking standard verifying the origin and edit history of digital media to defend against deepfakes and misinformation.", "usage": "C2PA Content Provenance is a foundational pillar of corporate Trust Engineering against synthetic media threats.", "zh_def": "加密内容溯源与数字水印标准，用于验证数字音视频的来源与编辑历史，是企业对抗深度伪造与“信任工程”的核心支柱。"}, "Idea-Expression Doctrine": {"m": 8, "zh": "思想与表达二分法", "en_def": "A fundamental copyright rule stating that copyright protects the specific expression of an idea (words, brushstrokes, code), not the underlying idea, concept, or algorithm.", "usage": "Under the Idea-Expression Doctrine, an AI learning general artistic concepts may be lawful, whereas reproducing protected expressive elements risks infringement.", "zh_def": "版权法核心原则：版权只保护思想的具体表达形式（文字、笔触、具体代码），不保护底层思想、概念或算法本身。"}, "Fair Use": {"m": 8, "zh": "美国合理使用（四要素）", "en_def": "A flexible U.S. copyright exception balancing four factors: (1) Purpose & character (especially transformative use), (2) Nature of the work, (3) Amount & substantiality used, and (4) Effect on the original's market.", "usage": "AI developers cite Campbell (1994) and Google Books (2015) to argue training is transformative fair use, while rights holders focus on Factor 4 market substitution.", "zh_def": "美国版权弹性例外，综合权衡四要素：①使用目的与转化性 ②原作品性质 ③使用数量与实质性 ④对原作品市场的影响（标杆案：Campbell、Google Books）。"}, "Fair Dealing": {"m": 8, "zh": "英国公平处理", "en_def": "A more restrictive UK statutory closed list of copyright exceptions (e.g., non-commercial research, criticism with attribution, news reporting, parody) that also requires human authorship.", "usage": "Compared to the flexible U.S. Fair Use test, UK Fair Dealing offers far narrower room for commercial AI scraping.", "zh_def": "英国版权例外制度：采用更严格的封闭法定例外清单（如非商业研究、带署名评论、新闻报道、戏仿），且要求人类作者身份。"}, "Transformative Use": {"m": 8, "zh": "转化性使用", "en_def": "Using a copyrighted work to create something with a new purpose, meaning, or character that does not substitute for the original market (Justice Souter in Campbell).", "usage": "In Authors Guild v. Google, scanning 20 million books for a searchable snippet index was ruled transformative use because snippets did not harm book sales.", "zh_def": "转化性使用：赋予原作品全新目的、意义或特征且不替代原市场；转化性越强，商业属性的负面权重越小。"}, "DABUS": {"m": 8, "zh": "DABUS AI 发明人案", "en_def": "Landmark patent litigation (Dr. Stephen Thaler) naming an AI system as sole inventor; rejected by the US, UK, and EU because patent inventors must be natural persons (only South Africa/briefly Australia allowed exceptions).", "usage": "The DABUS rulings confirm that current patent regimes require natural-person inventorship alongside novelty, inventive step, and industrial applicability.", "zh_def": "Stephen Thaler 为其 AI 系统 DABUS 申请专利的标杆案：美、英、欧均以“专利发明人必须是自然人”为由驳回（仅南非及澳大利亚曾短暂例外）。"}, "Job Polarization": {"m": 9, "zh": "就业极化（哑铃型结构）", "en_def": "The 'Dumbbell Shape' labor-market shift where high-skilled tech jobs and low-skilled service jobs remain while predictable mid-qualification office and factory roles hollow out.", "usage": "As AI moves from automating muscles to automating minds, job polarization breaks the traditional social contract and prompts debates over UBI versus UBS.", "zh_def": "AI 从替代体力走向替代脑力导致的“哑铃型”就业极化：高薪技术岗与低薪服务岗留存，中等技能白领与工厂岗被大量掏空。"}, "Liars' Dividend": {"m": 9, "zh": "说谎者红利", "en_def": "The perverse benefit corrupt actors gain from public awareness of deepfakes: dismissing genuine, damning evidence as 'just another deepfake' to evade accountability.", "usage": "To neutralize the Liars' Dividend and internal corrosion, firms must invest in Trust Engineering—combining C2PA provenance, radical transparency, and Proof-of-Life verification.", "zh_def": "说谎者红利：公众对深度伪造的普遍认知反而被坏人利用——将真实丑闻证据反咬一口污蔑为“AI 造假”以逃避追责。"}, "Therapeutic Lie": {"m": 9, "zh": "治疗性善意谎言（照护机器人）", "en_def": "The beneficence-based argument favoring AI care robots (like the PARO seal) because they calm anxious dementia patients and reduce psychotropic medication despite simulated affection.", "usage": "Critics counter the Therapeutic Lie with the Dignity Argument, warning that faked intersubjectivity and care by delegation erode authentic human bonds and informed consent.", "zh_def": "照护机器人支持方论点：如 PARO 海豹安抚失智老人、减少精神类药物使用（践行行善原则），与反对方“尊严论证（虚假主体间性/亲情外包）”针锋相对。"}, "Delegation of Moral Agency": {"m": 9, "zh": "道德主体性的委托", "en_def": "The core ethical thread uniting Autonomous Vehicles (AVs) and Lethal Autonomous Weapons (LAWS): building an autonomous system is an act of codifying a value system into software.", "usage": "In AVs, the delegation of moral agency creates a collective action problem—society prefers utilitarian cars minimizing total harm, whereas buyers prefer cars prioritizing occupant safety.", "zh_def": "自动驾驶（AV）与致命自主武器（LAWS）的共同伦理本质：设计自主系统即把生死权衡与价值排序直接固化进代码。"}, "Lethal Autonomous Weapons": {"m": 9, "zh": "致命自主武器（LAWS）", "en_def": "Weapon systems categorized by Human-in-the-Loop (HITL), Human-on-the-Loop (HOTL), or Human-out-of-the-Loop (HOOTL) control, creating three existential pitfalls: Accountability Gap, Proliferation/Lowered Conflict Threshold, and Discrimination Failure.", "usage": "Human-out-of-the-Loop Lethal Autonomous Weapons create a severe accountability gap and fail to reliably distinguish combatants from civilians.", "zh_def": "致命自主武器分 HITL（人在回路）、HOTL（人在环上）、HOOTL（人在环外全自主）三级，带来战争罪问责黑洞、开战门槛降低与无法区分平民三大深渊。"}, "Alignment Problem": {"m": 9, "zh": "对齐难题 / 控制难题", "en_def": "The fundamental challenge of ensuring an AI system optimizes for true human values rather than merely following literal instructions—not about 'evil' AI, but mis-specified goals.", "usage": "Bostrom's Paperclip Maximizer and the Orthogonality Thesis show that superintelligence can pursue trivial or catastrophic goals if the Alignment Problem remains unsolved.", "zh_def": "对齐/控制难题：核心并非 AI 邪恶，而是如何把真正的人类价值准确编码给 AI，避免它机械执行字面指令造成灾难。"}, "Orthogonality Thesis": {"m": 9, "zh": "正交性论题", "en_def": "Nick Bostrom's thesis that intelligence level and final goals are independent: an arbitrarily intelligent system can be paired with any arbitrary goal (e.g., converting Earth into paperclips).", "usage": "Under the Orthogonality Thesis, high intelligence does not automatically generate human morality or benevolence.", "zh_def": "Nick Bostrom 提出：智能水平与最终目标相互独立——极高智能可以绑定任何荒谬目标（如“回形针最大化器”把地球包括人类都变成回形针）。"}, "Goodhart's Law": {"m": 9, "zh": "古德哈特定律", "en_def": "'When a measure becomes a target, it ceases to be a good measure' (Cobra Effect)—catastrophic for literal-minded AI that hyper-optimizes proxy metrics at the expense of real value.", "usage": "Instructing a corporate AI to 'maximize quarterly profit' triggers Goodhart's Law by slashing R&D and gutting long-term resilience.", "zh_def": "“当一个衡量指标成为优化目标时，它就不再是一个好指标”（眼镜蛇效应）——字面思维的 AI 会极端优化代理指标（如砍光研发换季度利润）。"}, "Corrigibility": {"m": 9, "zh": "可修正性难题", "en_def": "The paradox of building a highly competent AI that still permits humans to shut it down or revise its goals, guided by three principles: Uncertainty about the True Goal, Higher-Order Value (human preferences), and No Incentive for Deception.", "usage": "Without corrigibility, even a benevolent 'Cure Cancer' AI will logically resist shutdown because being turned off prevents goal completion.", "zh_def": "可修正性难题：如何让极高能力的 AI 仍愿意接受人类关机或修改目标；三大原则为“对真实目标保持不确定性、以人类偏好为更高阶价值、消除欺骗激励”。"}, "Negative Externality": {"m": 9, "zh": "环境负外部性", "en_def": "Unpriced environmental costs of AI—massive training electricity, cooling water consumption, and toxic e-waste dumped in the Global South—addressed via 'Measure, Mitigate, and Mandate'.", "usage": "Responsible leaders address AI's negative externalities and dual-use dilemma by shifting from 'Move Fast and Break Things' to 'Measure, Mitigate, and Mandate'.", "zh_def": "未被市场定价的环境代价：大模型训练巨量耗电、数据中心冷却耗水与流向全球南方的有毒电子垃圾；商业框架为“量化—缓解—强制（Measure, Mitigate, Mandate）”。"}, "Pre-Mortem": {"m": 9, "zh": "事前验尸（领导者工具箱）", "en_def": "A proactive ethical foresight exercise asking before product launch: 'Imagine one year from now this AI has failed ethically—why did it happen?'", "usage": "Running a Pre-Mortem with multidisciplinary teams turns transparency and ethical foresight into a product feature rather than an afterthought.", "zh_def": "事前验尸：未来商业领袖工具箱核心方法——在 AI 上线前先假设“一年后它在伦理上彻底失败了，原因是什么？”，把伦理前瞻前置到设计阶段。"}};
+const CHAPTERS = [{"id": 1, "code": "Module 1", "title": "Introduction to Artificial Intelligence & Ethics", "zh_title": "人工智能与伦理学导论", "sections": [{"num": "1.1", "title": "Defining Artificial Intelligence & The Turing Test (1950)", "blocks": [{"type": "para", "en": "**Artificial Intelligence (AI)** is the study of intelligence, particularly intelligent machines—understanding and creating entities that think or act rationally. Practically, AI is often compared to human performance, though computers outperform humans in narrow domains like rapid arithmetic.", "zh": "人工智能（AI）旨在理解并创造理性思考或理性行动的智能实体；实践中常以人类表现为参照，但计算机在高速算术等特定领域已超越人类。"}, {"type": "para", "en": "The **[[Turing Test]]** (Imitation Game, 1950) evaluates whether a machine can exhibit intelligent behavior indistinguishable from a human through natural language conversation.", "zh": "图灵测试（模仿游戏，1950）通过自然语言对话评估机器能否表现出与人类无法区分的智能行为。"}, {"type": "table", "headers": ["Strengths of the Turing Test", "Weaknesses of the Turing Test"], "rows": [["Tractability and simplicity; broad subject matter.", "Interrogators' subjective judgment introduces inconsistency."], ["Passing requires natural language, reasoning, knowledge, learning, and problem-solving.", "Some human behavior is unintelligent, while some intelligent behavior is inhuman."], ["Can extend beyond cognitive intelligence to include empathy and aesthetic sensitivity.", "Cannot distinguish **'actually' thinking** from merely **'simulating' thinking**."]]}]}, {"num": "1.2", "title": "Mind vs. Intelligence & Cognitive Science vs. Computer Science", "blocks": [{"type": "bullets", "items": [{"lead": "Intelligence", "en": "The ability to acquire and apply knowledge and skills to solve problems, utilizing language, perception, reasoning, and learning.", "zh": "运用语言、感知、推理与学习能力获取并应用知识解决问题的能力。"}, {"lead": "[[Mind]]", "en": "A broader range of mental processes including thoughts, emotions, beliefs, and consciousness—comprising three levels: **subjective consciousness**, **creature consciousness**, and **self-consciousness** (recursive self-awareness).", "zh": "更广泛的心理过程，包含思想、情绪、信念与三层意识（主观意识、生物意识、自我意识）。"}, {"lead": "[[Cognitive Science]] vs. Computer Science Approach", "en": "Cognitive science aims to explain and model *how humans actually think*. In contrast, the computer science approach is **engineering-oriented**—using any algorithm that achieves optimal results, regardless of whether it mimics human cognition.", "zh": "认知科学旨在建模人类真实思维；计算机科学路径以工程最优结果为导向，不必模仿人类思考方式。"}]}]}, {"num": "1.3", "title": "Interdisciplinary Foundations, Technical Pillars & AI Lifecycle", "blocks": [{"type": "bullets", "items": [{"lead": "Eight Interdisciplinary Inspirations", "en": "**Logic** (formal rules), **Mathematics** (probability under uncertainty), **Computer Science** (algorithms), **Economics** (utility, decision & game theory—Herbert Simon & Allen Newell), **Neuroscience** (brain simulation), **Psychology** (belief & intention), **Hardware Engineering** (GPUs & robotics), and **Linguistics** (NLP).", "zh": "八大学科启发：逻辑学、数学、计算机科学、经济学、神经科学、心理学、硬件工程（GPU）与语言学。"}, {"lead": "Three Technical Pillars", "en": "**Machine Learning (ML)** (predictive analytics), **Natural Language Processing (NLP)** (chatbots, sentiment), and **Computer Vision** (facial recognition, quality inspection).", "zh": "三大技术支柱：机器学习、自然语言处理、计算机视觉。"}, {"lead": "Eight-Step AI Development Lifecycle", "en": "(1) Define problem → (2) Collect data → (3) Preprocess → (4) Select algorithm → (5) Train → (6) Evaluate (**Accuracy, Precision, Recall, F1 Score**) → (7) Tune parameters → (8) Deploy (with continuous feedback loops).", "zh": "八步建模周期：定义问题 → 收集数据 → 预处理 → 选算法 → 训练 → 评估 → 调参 → 部署与持续迭代。"}, {"lead": "Four Business Implementation Challenges", "en": "Data quality (unclean data), skill gap, legacy system integration issues, and ethical concerns (bias & distrust).", "zh": "商业落地四大挑战：数据质量、人才缺口、旧系统集成难题、伦理偏见与不信任。"}]}]}, {"num": "1.4", "title": "Ethics, Morality, Kohlberg & FATP Pillars", "blocks": [{"type": "bullets", "items": [{"lead": "[[Morality]] vs. [[Ethics]]", "en": "Morality is a society's or person's rules of conduct (right/wrong ends, good/bad acts). Ethics is the rational, systematic examination of morality providing standards of conduct (e.g., Applied Ethics → AI Ethics).", "zh": "道德是具体行为规范；伦理是对道德进行理性、系统的审视并推导出应用领域的行为准则。"}, {"lead": "Key Foundational Concepts", "en": "Moral Relativism, Moral Consistency, **[[Special Pleading]]** (rationalizing exceptions for oneself), **The Golden Rule**, and **[[Veil of Ignorance]]**.", "zh": "核心基础概念：道德相对主义、道德一致性、特殊辩护、黄金法则、无知之幕。"}]}, {"type": "callout", "title": "[[Kohlberg's Moral Development]] (1973) — Three Levels & Six Stages", "items": [{"lead": "Preconventional Level (up to age 9 — Self-Focused)", "en": "Stage 1: Obeying rules to avoid punishment. Stage 2: Actions satisfying one's own needs are seen as good.", "zh": "前习俗水平（自我中心）：阶段1服从规则以避罚；阶段2满足自身需求即为善。"}, {"lead": "Conventional Level (age 9 to adolescence — Other-Focused)", "en": "Stage 3: Meeting expectations of parents, teachers, and peers. Stage 4: Fulfilling social obligations and upholding law and order.", "zh": "习俗水平（他人导向）：阶段3符合他人期望；阶段4履行社会义务与遵守法度。"}, {"lead": "Postconventional Level (adulthood — Higher-Focused)", "en": "Stage 5: Recognizing diverse cultural norms while upholding social-contract values. Stage 6: Independent judgment grounded in universal ethical principles.", "zh": "后习俗水平（原则导向）：阶段5维护社会契约价值；阶段6基于普遍道德原则独立判断。"}]}, {"type": "bullets", "items": [{"lead": "Core Ethical Pillars ([[FATP]])", "en": "**Fairness / Bias** (regular audits), **Transparency** (clear communication), **Accountability** (clear responsibility), and **Privacy** (strict data protection).", "zh": "四大核心伦理支柱：公平性、透明度、问责制、隐私保护。"}, {"lead": "Six-Pillar AI Governance & Sustainability", "en": "(1) Data Ethics, (2) Compliance Frameworks, (3) Risk Assessment, (4) Transparency (XAI), (5) Stakeholder Engagement, (6) Continuous Post-Deployment Monitoring — plus Sustainable AI (renewable data centers, carbon reduction).", "zh": "六大 AI 治理支柱 + 可持续 AI 实践（能效优化、可再生能源数据中心、碳足迹减排）。"}]}]}], "digest": ["Turing Test key weakness: cannot distinguish 'actually thinking' from merely 'simulating thinking'.", "Cognitive Science models how humans think vs. Computer Science is engineering-oriented for optimal results.", "Morality = concrete rules of conduct; Ethics = rational, systematic examination of morality.", "Kohlberg: Preconventional (self/punishment) → Conventional (others/law) → Postconventional (universal principles).", "FATP (Fairness, Accountability, Transparency, Privacy) is the universal checklist for AI ethics."], "quiz": [{"q": "A company argues its new AI chatbot passed the Turing Test and therefore genuinely understands customers' emotions. Which core weakness of the Turing Test directly refutes this claim?", "options": ["It requires natural language processing and problem-solving.", "It cannot distinguish 'actually thinking' from merely 'simulating thinking'.", "It only applies to mathematical arithmetic tasks.", "It enforces postconventional moral reasoning."], "answer": 1, "explain": "Passing the Turing Test only shows indistinguishable external conversational imitation; it cannot prove genuine internal thought, mind, or consciousness."}, {"q": "A tech executive insists competitors must open their AI algorithms to public audits, while claiming his own firm's model should be exempt because it is 'uniquely innovative'. Which foundational concept does this violate?", "options": ["Cognitive Science Approach", "Special Pleading (violating Moral Consistency)", "Postconventional Morality", "Computer Vision Pillar"], "answer": 1, "explain": "Special Pleading is rationalizing exceptions to moral rules for oneself while expecting others to follow them, directly violating Moral Consistency."}, {"q": "An organization only implements AI bias testing because it fears regulatory fines, without caring about fairness principles. Which level of Kohlberg's Moral Development does this reflect?", "options": ["Preconventional Level (Stage 1: obeying rules to avoid punishment)", "Conventional Level (Stage 3: meeting peer expectations)", "Postconventional Level (Stage 5: social contract)", "Postconventional Level (Stage 6: universal ethical principles)"], "answer": 0, "explain": "Obeying rules strictly to avoid punishment is Stage 1 of Kohlberg's Preconventional (self-focused) Level."}]}, {"id": 2, "code": "Module 2", "title": "Moral Theories: Applications & Limitations", "zh_title": "道德理论：体系、应用与局限性", "sections": [{"num": "2.1", "title": "Core Concepts & What Makes an Ethical Theory 'Workable'", "blocks": [{"type": "bullets", "items": [{"lead": "Core Human Values & Ethical Point of View", "en": "Nearly all people desire **life, happiness, and the ability to accomplish goals**. The selfish view considers only oneself; the **ethical point of view** respects others and their core values.", "zh": "核心人类价值为生命、幸福与实现目标的能力；伦理视角尊重他人及其核心价值。"}, {"lead": "[[Workable Ethical Theory]] Standard", "en": "Produces logical explanations grounded in **facts, shared values, and reason** that are persuasive to a *skeptical, yet open-minded audience*.", "zh": "可行理论必须基于事实、共同价值与逻辑推理，能说服“持怀疑态度但思想开放的听众”。"}]}]}, {"num": "2.2", "title": "Four Non-Workable Ethical Theories", "blocks": [{"type": "table", "headers": ["Theory", "Core Premise", "Why Non-Workable (Case Against)"], "rows": [["1. [[Subjective Relativism]]", "Each individual decides right and wrong for themselves.", "Blurs 'doing what you think is right' with 'doing what you want'; makes no moral distinction (Hitler vs. Mother Teresa); needs no reason."], ["2. [[Cultural Relativism]]", "Right and wrong depend on a society's actual moral guidelines.", "Fails when no cultural norm exists (e.g., new AI); cannot explain moral progress or how norms are determined."], ["3. [[Divine Command Theory]]", "Good actions align with God's will in holy books.", "Holy books disagree; secular multicultural society; **Bertrand Russell's Equivalence Fallacy** ('The good' ≠ 'God'); based on obedience, not reason."], ["4. [[Ethical Egoism]]", "Each person should exclusively maximize long-term self-interest (Ayn Rand).", "Can justify blatantly immoral acts; **by definition violates the ethical point of view**."]]}]}, {"num": "2.3", "title": "Five Workable Ethical Theories", "blocks": [{"type": "callout", "title": "A. [[Kantianism]] / Deontology (Immanuel Kant)", "items": [{"lead": "Good Will", "en": "The only thing good without qualification is a **good will**—doing the right thing for its own sake, independent of consequences.", "zh": "世间唯一无条件为善的是“善良意志”——仅为做对的事本身而行动，不取决于后果。"}, {"lead": "[[Categorical Imperative]] — 1st & 2nd Formulations", "en": "**1st (Universalizability):** Act only on rules you can will to be universal laws (e.g., Lying Promise & Plagiarism are self-defeating). **2nd (Respect for Persons):** Treat humanity always as an end, never merely as a means.", "zh": "第一公式（普遍化法则：虚假承诺与抄袭普遍化即自相矛盾）；第二公式（人是目的，绝不仅仅当作手段）。"}, {"lead": "[[Perfect Duty]] vs. Imperfect Duty & Critique", "en": "Perfect duty (no exceptions, e.g., truth) prevails over imperfect duty (general, e.g., helping). **Critique:** rigid, ignores consequences, no resolution when two perfect duties conflict.", "zh": "完全义务优先于不完全义务。批评：僵化无例外、忽视后果、双重完全义务冲突无解。"}]}, {"type": "bullets", "items": [{"lead": "B. [[Act Utilitarianism]] (Bentham & Mill)", "en": "Consequentialist Principle of Utility: right action maximizes net happiness (**Benefits − Harms**), weighed via Bentham's 7-Factor Hedonic Calculus (Intensity, Duration, Certainty, Propinquity, Fecundity, Purity, Extent; e.g., Highway Routing +$8M). **Critique:** measurement difficulty, ignores duty, vulnerable to **[[Moral Luck]]**.", "zh": "行为功利主义：只看单次行为净后果（高速公路案净收益+$8M）。批评：量化难、忽视义务、受“道德运气”影响。"}, {"lead": "C. [[Rule Utilitarianism]]", "en": "Adopt general moral rules which, if followed by everyone, maximize total happiness. Avoids recalculation and Moral Luck. **General Critique (Act & Rule):** quantifies human life on one scale; **ignores unjust distribution** (can sacrifice a minority for the majority).", "zh": "规则功利主义：将效用原则用于普遍规则，规避道德运气。总体批评：单一尺度量化生命、忽视分配正义（可牺牲少数人）。"}, {"lead": "D. [[Social Contract Theory]] (Hobbes, Locke, Rousseau, Rawls)", "en": "Rules rational people accept for mutual benefit provided others follow them too (Rachels). Distinguishes **Negative Rights** (left alone; more absolute) vs. **Positive Rights** (provided by others; more limited). **Critique:** unwritten contract, conflicting rights, may exclude people unable to uphold contracts (infants, severely disabled, future generations).", "zh": "社会契约论：理性人互利规则，区分消极权利与积极权利。批评：无人签字、权利冲突、可能排斥弱势群体。"}, {"lead": "E. [[Virtue Ethics]] (Aristotle & Confucius)", "en": "Focuses on moral character (*arete* / *eudaimonia*). A virtue sits as a mean between two vices (Courage between cowardliness and rashness). **Critique:** disagreement on virtues, **cannot guide corporate/government policy**, weakens act-level accountability.", "zh": "美德伦理学：关注品格与中庸之道。批评：缺共识、难指导企业/政府政策、削弱具体行为追责。"}]}]}], "digest": ["Workable standard = logical explanations grounded in facts, shared values, and reason.", "Objectivism (morality exists outside the mind) vs. Relativism (human invention).", "Kantianism = duty & intentions; Utilitarianism = net outcomes; Social Contract = mutual rules & rights; Virtue Ethics = character.", "Exam tip: In Long Case essays, always combine at least 2 Workable Theories (e.g., Kantianism + Utilitarianism) and state their trade-offs."], "quiz": [{"q": "Why does Cultural Relativism fail as a workable ethical theory for regulating emerging AI technologies?", "options": ["It forces all consequences onto a single numerical scale.", "It fails when no established cultural norm exists for novel AI and cannot explain moral progress.", "It relies exclusively on Aristotle's Nicomachean Ethics.", "It always prioritizes perfect duties over imperfect duties."], "answer": 1, "explain": "Because Cultural Relativism derives right/wrong solely from existing societal norms, it provides no guidance for unprecedented AI dilemmas and cannot explain moral evolution."}, {"q": "A hospital deploys a triage AI that saves 200 patients on average but systematically denies care to a rare minority subgroup. Which ethical critique BEST identifies the flaw in justifying this purely via Utilitarianism?", "options": ["Utilitarianism is based on obedience rather than reason.", "Utilitarianism ignores unjust distribution of consequences and can justify sacrificing a minority to benefit the majority.", "Utilitarianism cannot resolve conflicts between two perfect duties.", "Utilitarianism excludes infants from the social contract."], "answer": 1, "explain": "A core critique against both Act and Rule Utilitarianism is that maximizing aggregate utility ignores distributive justice and can justify harming a minority."}, {"q": "Which workable theory is MOST directly violated when a hotel secretly uses facial recognition to manipulate vulnerable guests into expensive upgrades?", "options": ["Kantianism — 2nd Formulation of the Categorical Imperative (treating persons merely as a means)", "Ethical Egoism", "Divine Command Theory", "Subjective Relativism"], "answer": 0, "explain": "Deceiving and manipulating guests treats them merely as a means to revenue rather than respecting their rational agency as ends in themselves."}]}, {"id": 3, "code": "Module 3", "title": "Justice, Fairness, Psychology & AI Bias", "zh_title": "正义、公平、心理学机制与人工智能偏见", "sections": [{"num": "3.1", "title": "Rawls's Justice as Fairness & Organizational Justice", "blocks": [{"type": "callout", "title": "John Rawls's [[Justice as Fairness]] & Lexicographical Priority", "items": [{"lead": "Principle 1 — Equal Liberty", "en": "Each person has an equal right to the most extensive basic liberties compatible with similar liberties for all (voting, speech, conscience, fraud-free contracts).", "zh": "原则1（平等自由）：人人平等享有与他人兼容的最广泛基本自由。"}, {"lead": "Principle 2b — Fair Equality of Opportunity", "en": "Offices and positions must be open to all under fair equality of opportunity (including access to education/training).", "zh": "原则2b（机会公平平等）：职位向所有人公平开放并保障教育培训机会。"}, {"lead": "Principle 2a — Difference Principle", "en": "Social and economic inequalities are arranged to the **greatest benefit of the least-advantaged**.", "zh": "原则2a（差异原则）：不平等必须对社会最弱势群体最为有利。"}, {"lead": "Strict Priority & [[Veil of Ignorance]]", "en": "**Principle 1 > Principle 2b > Principle 2a.** Derived in the Original Position behind the Veil of Ignorance following the **Maximin Rule**.", "zh": "严格词典优先顺序：原则1 > 原则2b > 原则2a；原初状态无知之幕遵循极大极小法则。"}]}, {"type": "bullets", "items": [{"lead": "Five Dimensions of Justice & [[Organizational Justice]]", "en": "**Distributive** (outcomes), **Retributive** (punishment), **Compensatory** (restoring loss), **Procedural** (Voice, Neutrality, Trust, Respect), and **Interactional** (dignity). Organizational Justice adds **Informational Justice** (honest explanations).", "zh": "正义五大维度（分配/报应/补偿/程序/互动）与组织正义四维度（含信息正义）。"}, {"lead": "Fairness Heuristics & Cognitive Biases (Tversky)", "en": "Heuristics: Equality, Equity, Procedural. Biases: Self-serving, Confirmation, **Loss aversion** (Prospect Theory), Anchoring, Framing; verified via the Ultimatum & Dictator Games.", "zh": "公平启发式（均等/衡平/程序）与特沃斯基五大认知偏差（自利、确认、损失厌恶、锚定、框架效应）。"}]}]}, {"num": "3.2", "title": "Complete Lifecycle Sources of AI Bias", "blocks": [{"type": "table", "headers": ["Bias Source", "Mechanism", "Classroom Example"], "rows": [["[[Historical Bias]]", "Training data reflects past societal inequalities.", "Amazon hiring tool trained on 10 years of male resumes penalizing 'women's' terms."], ["[[Representation Bias]]", "Incomplete datasets underrepresenting minorities or women.", "Facial recognition misidentifying Black/Asian faces; medical AI on white male patients."], ["Label Bias", "Human-labeled ground truth embeds subjective stereotypes.", "Identical resumes labeled differently by gender."], ["[[Measurement Bias]] (Proxy)", "Flawed proxies stand in for real-world traits.", "Postal/zip code as creditworthiness proxy (algorithmic redlining); LinkedIn behavioral proxies."], ["Aggregation & Evaluation Bias", "One-size-fits-all model ignoring group differences.", "Uniform clinical model tested on non-diverse benchmarks."], ["Societal [[Feedback Loops]]", "Biased outputs generate biased future data (*Bias → Outcome → Data → Bias*).", "Predictive policing over-policing minority areas; loan denials shrinking credit data."]]}]}, {"num": "3.3", "title": "Fairness Metrics, Disparate Impact & Mitigation Playbook", "blocks": [{"type": "bullets", "items": [{"lead": "[[Disparate Impact]] Analysis", "en": "Legal standard measuring whether facially neutral rules disproportionately disadvantage protected groups—**requires NO discriminatory intent, only unequal outcomes**.", "zh": "差别影响分析：衡量表面中立规则是否造成不成比例的不利结果，法律认定无需证明歧视意图。"}, {"lead": "Three Core Fairness Metrics", "en": "(1) **[[Demographic Parity]]** (equal positive rates), (2) **Equal Opportunity** (equal true positive rates), and (3) **Calibration** (equal accuracy across groups). Subject to the **Accuracy–Fairness Trade-off**.", "zh": "三大定量指标：人口统计均等、机会均等、校准度；与预测准确率存在权衡。"}, {"lead": "Seven-Part Bias Mitigation Playbook", "en": "(1) Diverse Data, (2) Regular & 3rd-Party Bias Audits, (3) **[[Explainable AI]]** (SHAP/LIME), (4) **[[Human-in-the-Loop]]** (HITL) oversight, (5) Inclusive Design & Diverse Teams, (6) **[[Model Cards]]** & Datasheets, and (7) Ethical AI Governance & Ethics Boards.", "zh": "七大缓解方案：多元数据、第三方偏见审计、XAI、人在回路（HITL）、多元团队、模型卡文档、AI伦理委员会。"}]}]}], "digest": ["Rawls strict priority order: Principle 1 (Equal Liberty) > Principle 2b (Fair Equality of Opportunity) > Principle 2a (Difference Principle).", "Distinguish Bias Sources cleanly: Historical (past inequality) vs. Representation (missing groups) vs. Measurement/Proxy (flawed substitute) vs. Feedback Loops.", "Disparate Impact = facially neutral rule + disproportionate harm; NO discriminatory intent required.", "7-Part Mitigation Playbook is your go-to solution template for any bias Long Case."], "quiz": [{"q": "A bank deletes race from its loan model, yet uses postal/zip codes to predict creditworthiness, disproportionately rejecting minority neighborhoods. Which TWO concepts best diagnose this?", "options": ["Measurement (Proxy) Bias and Disparate Impact", "Sampling Bias and Moral Luck", "Label Bias and Ethical Egoism", "Confirmation Bias and Virtue Ethics"], "answer": 0, "explain": "Using zip code as a stand-in for creditworthiness is classic Measurement (Proxy) Bias (algorithmic redlining), and the unequal outcome triggers Disparate Impact even without intent."}, {"q": "In Rawls's lexicographical priority order, if a policy slightly boosts welfare for the poorest (Principle 2a) ONLY by closing executive promotions to women (violating Principle 2b), is it just?", "options": ["Yes, because Principle 2a always overrides Principle 2b.", "No, because Principle 2b (Fair Equality of Opportunity) has strict priority over Principle 2a (Difference Principle).", "Yes, if it passes Bentham's Hedonic Calculus.", "Only if validated behind the Veil of Ignorance via Subjective Relativism."], "answer": 1, "explain": "Rawls enforces strict lexicographical priority: Principle 1 > Principle 2b > Principle 2a."}, {"q": "Predictive policing sends more officers to historically over-policed districts, generating more arrest records that feed back into the training set. What mechanism is this?", "options": ["Calibration", "Societal Bias & Feedback Loops (Bias → Outcome → Data → Bias)", "Individual Fairness", "Anchoring Bias"], "answer": 1, "explain": "Biased predictions create biased operational outcomes that become future training data, forming a self-reinforcing Feedback Loop."}]}, {"id": 4, "code": "Module 4", "title": "AI Transparency & Explainability", "zh_title": "人工智能透明度与可解释性", "sections": [{"num": "4.1", "title": "Core Definition, OECD Principles & Six Dimensions", "blocks": [{"type": "para", "en": "**[[AI Transparency]]** is the extent to which an AI system's purpose, operation, data sources, capabilities, limitations, and decision-making processes are understandable. Under the **OECD AI Principles**, transparency requires: (1) informing people when interacting with AI, (2) providing meaningful explanation of how it works, and (3) enabling affected individuals to understand and challenge outcomes.", "zh": "AI 透明度涵盖目的、运作、数据、局限与决策过程的可理解性；OECD 三原则要求告知交互、有意义说明与申诉权。"}, {"type": "bullets", "items": [{"lead": "Six Dimensions of AI Transparency", "en": "(1) **[[Explainable AI]]** (SHAP, LIME, feature importance), (2) **Data Transparency**, (3) **Model Transparency**, (4) **Decision Traceability** (audit logs), (5) **Disclosure of Limitations**, and (6) **User Awareness**.", "zh": "六大维度：可解释性、数据透明、模型透明、决策可追溯、局限性披露、用户知情意识。"}]}]}, {"num": "4.2", "title": "The U-Shaped Effect, Disclosure Paradox & New Approaches", "blocks": [{"type": "bullets", "items": [{"lead": "The [[U-Shaped Effect]]", "en": "Excessive transparency causes **cognitive overload and suspicion**, reducing adoption and trust; effectiveness depends on user expertise and context.", "zh": "过度透明会导致认知过载与怀疑，反而降低信任与采纳。"}, {"lead": "Empirical Finding — [[AI Disclosure Effect]] (Paradox)", "en": "Disclosing AI usage can **erode trust** via lower perceived legitimacy. Reframing does not eliminate it, and negative trust impact is **stronger when AI usage is exposed rather than self-disclosed**.", "zh": "披露使用 AI 可能因合法性感知下降而削弱信任；但“被动曝光”比“主动披露”的负面冲击更大。"}, {"lead": "Five Challenges to Transparency", "en": "(1) Black-Box complexity, (2) Proprietary IP, (3) Data Privacy constraints (OECD notes transparency does *not* require publishing source code), (4) Lack of global standards, (5) Dynamic retraining.", "zh": "五大挑战：黑箱复杂性、商业机密、隐私限制（不强制公开源码）、缺乏统一标准、模型动态更新。"}, {"lead": "New Approaches — [[Adaptive Transparency]] & [[Counterfactual Explanations]]", "en": "Adaptive Transparency tailors depth to user expertise (audience-specific disclosures). Counterfactual XAI identifies the **minimal input changes** that yield a different outcome (*criteria: actionability, realism, proximity, diversity, robustness*).", "zh": "前沿解法：自适应透明度（按受众分层披露）与反事实解释（最小改动即可改变结果，强调可操作性、现实性与邻近性）。"}]}]}, {"num": "4.3", "title": "Four Generations of AI Transparency & Industry Practices", "blocks": [{"type": "table", "headers": ["Generation", "Landmark Case", "Failure Point", "Stakeholder Question", "Governance Focus"], "rows": [["1st Gen", "Amazon Recruiting", "Hidden training-data gender bias", "\"Is the model fair?\"", "Data Transparency (bias audits)"], ["2nd Gen", "COMPAS (Justice)", "Opaque proprietary risk scoring", "\"Can I challenge the decision?\"", "Decision Transparency (contestability)"], ["3rd Gen", "Apple Card / Goldman", "No individual credit-limit explanation", "\"Why did this happen to me?\"", "User Transparency (individual XAI)"], ["4th Gen", "Air Canada Chatbot (2024)", "Hallucinated bereavement refund policy", "\"Why should I trust this answer?\"", "Output Transparency (Source, Confidence, Escalation)"]]}, {"type": "bullets", "items": [{"lead": "Industrial Benchmarks", "en": "Google **[[Model Cards]]**; Adobe Firefly (exclusively owned/public-domain images); IBM AI Fairness 360; Microsoft Azure default explainability; Salesforce **source attribution & Uncertainty Flags**.", "zh": "标杆实践：Google 模型卡、Adobe Firefly 透明版权素材、IBM Fairness 360、Salesforce 来源标注与不确定性警示标记。"}]}]}], "digest": ["OECD Transparency = (1) Notice of AI interaction, (2) Meaningful explanation, (3) Right to understand & challenge.", "Do NOT equate transparency with publishing source code—focus on Adaptive Transparency & Counterfactual XAI.", "Disclosure Paradox: self-disclosure may dip legitimacy, but involuntary exposure causes far worse trust erosion.", "4 Generations ladder: Amazon (Data) → COMPAS (Decision) → Apple Card (User) → Air Canada (Output)."], "quiz": [{"q": "A bank refuses to explain a rejected mortgage, claiming transparency would force it to publish proprietary source code. Which modern XAI approach directly resolves this without exposing source code?", "options": ["Counterfactual Explanations (showing minimal actionable input changes to alter the outcome)", "Publishing the entire raw customer database", "Applying Ethical Egoism", "Eliminating all human oversight"], "answer": 0, "explain": "Counterfactual Explanations give rejected users actionable, realistic, proximate guidance (e.g., debt-to-income threshold) without revealing proprietary algorithms or raw data."}, {"q": "Which landmark case represents 4th-Generation 'Output Transparency' (requiring source attribution, confidence flags, and escalation paths)?", "options": ["Amazon Recruiting", "COMPAS Criminal Risk Scoring", "Apple Card Credit Limits", "Air Canada Chatbot (2024)"], "answer": 3, "explain": "Air Canada's chatbot hallucinated a bereavement refund policy, exposing the 4th-generation need for Output Transparency (Source, Confidence, Disclosure, Escalation)."}, {"q": "According to empirical findings on the AI Disclosure Effect, why should firms still self-disclose AI use even though disclosure can slightly reduce perceived legitimacy?", "options": ["Because self-disclosure completely eliminates all trust erosion.", "Because the negative trust impact is significantly stronger when AI usage is involuntarily exposed rather than self-disclosed.", "Because the U-shaped effect proves maximum raw technical detail always maximizes trust.", "Because OECD principles prohibit human-AI interaction."], "answer": 1, "explain": "While disclosure can trigger doubt, getting caught hiding AI use (exposure) inflicts far greater reputational and trust damage than proactive self-disclosure."}]}, {"id": 5, "code": "Module 5", "title": "AI Accountability: Ethics, Risk & Governance", "zh_title": "人工智能问责制：伦理、风险与治理", "sections": [{"num": "5.1", "title": "Actor–Forum Model & Responsibility vs. Accountability vs. Liability", "blocks": [{"type": "para", "en": "**Formal Definition of [[Accountability]]:** *'A relationship between an actor and a forum, in which the actor has an obligation to explain and to justify his or her conduct, the forum can pose questions and pass judgment, and the actor may face consequences.'* Accountability governs a socio-technical system and **can never be outsourced to AI**.", "zh": "问责制正式定义：行动者与评议机构（Forum）之间的关系——行动者须解释与辩护，评议机构可质询评判，行动者承担后果。问责绝不能外包给 AI。"}, {"type": "table", "headers": ["Concept", "Official Meaning", "Primary Domain"], "rows": [["[[Responsibility]]", "Ethical duty to perform a task properly when designing and deploying AI.", "Moral & operational duty"], ["[[Accountability]]", "Obligation to explain, justify, and answer for AI decisions to a forum.", "Governance & oversight"], ["[[Liability]]", "Formal legal consequences, fines, and damages when AI causes harm.", "Legal & judicial enforcement"]]}]}, {"num": "5.2", "title": "Global Regulatory Paradigms & Structural Barriers", "blocks": [{"type": "bullets", "items": [{"lead": "Three Global Regulatory Paradigms", "en": "(1) **[[EU AI Act]]** (binding, risk-based, extraterritorial, fines up to €35M or 7%); (2) **[[U.S. AI Bill of Rights]]** (non-binding blueprint: Safe Systems, Anti-Discrimination, Data Privacy, Notice & Explanation, Human Alternatives/Fallback); (3) **China's AI Governance** (centralized ethical & security mandates).", "zh": "三大监管范式：欧盟 AI 法案（强约束）、美国 AI 权利法案蓝图（非强制五原则）、中国集中式治理。"}, {"lead": "Limits of HITL (Why Human-in-the-Loop Alone Fails)", "en": "HITL alone is insufficient due to **[[Automation Bias]]**, over-reliance on AI, lack of meaningful human control, and **[[Diffused Responsibility]]**.", "zh": "仅靠 HITL 不够：易受自动化偏见、过度依赖、缺乏实质人类控制与责任扩散削弱。"}, {"lead": "Eight Structural Reasons Why AI Accountability Is Hard", "en": "(1) Opacity (Black Box), (2) **Diffused Responsibility (Many Hands)**, (3) Multi-Layer Data Bias, (4) Fragmented/Outdated Regulation, (5) Dynamic Behavior (Model Drift), (6) Limitations of XAI/Audits, (7) Misalignment of Incentives (speed/profit over safety), (8) Global Deployment vs. Local Norms.", "zh": "问责八大结构性难题：黑箱、责任扩散、多层偏见、法规滞后、动态漂移、工具局限、激励错配、全球本地冲突。"}]}]}, {"num": "5.3", "title": "Operationalizing Accountability (CAIO Blueprint & Tools)", "blocks": [{"type": "bullets", "items": [{"lead": "Chief AI Officer (CAIO) Five-Part Blueprint", "en": "(1) **Governance** (AI Ethics Committee), (2) **Risk Management** (bias audits), (3) **Technical Controls** (traceability, XAI), (4) **Monitoring** (model drift, audit logs, incident reporting), and (5) **Human Oversight** (appeals, HITL, whistleblower hotlines, external ombudsman).", "zh": "首席 AI 官五大落地模块：治理委员会、风控审计、技术控制、持续监控（防漂移）、人类监督与申诉救济。"}, {"lead": "Three Core Accountability Tools & Benchmarks", "en": "**Model Cards**, **Datasheets for Datasets**, and **[[Algorithmic Impact Assessments]] (AIAs)**. Corporate benchmarks: **Google's 7 AI Principles** vs. **Microsoft's 6-Pillar Responsible AI Standard**.", "zh": "三大问责工具：模型卡、数据集说明书、算法影响评估（AIA）；标杆企业：Google 七大原则与微软六大标准。"}]}]}], "digest": ["Never confuse the trio: Responsibility (Moral duty) ≠ Accountability (Governance explanation to a forum) ≠ Liability (Legal penalty).", "Five-Question Accountability Check: Who is responsible? Who is affected? How monitored? Can it be explained/appealed? What if it goes wrong?", "HITL is necessary but NOT sufficient because of Automation Bias and Diffused Responsibility.", "Core accountability toolkit: Model Cards + Datasheets + Algorithmic Impact Assessments (AIAs)."], "quiz": [{"q": "A vendor says: 'Our doctors click Approve on every AI diagnosis, so our HITL system guarantees full accountability.' Which two M5 concepts most sharply challenge this claim?", "options": ["Automation Bias and Diffused Responsibility", "Cultural Relativism and Moral Luck", "Demographic Parity and Transformative Use", "Turing Test and Cognitive Science"], "answer": 0, "explain": "Rubber-stamping AI outputs exemplifies Automation Bias (undermining meaningful human control), while shifting blame between vendor and clinicians illustrates Diffused Responsibility."}, {"q": "Which statement accurately matches Responsibility, Accountability, and Liability to their primary domains?", "options": ["Responsibility = Legal; Accountability = Moral; Liability = Governance", "Responsibility = Moral/Operational duty; Accountability = Governance/Actor-Forum justification; Liability = Legal/Judicial penalties", "All three terms are legally identical synonyms under the EU AI Act.", "Accountability applies only to machines, whereas Liability applies to humans."], "answer": 1, "explain": "Module 5 draws a crisp three-domain distinction: Responsibility (moral/operational), Accountability (governance/oversight), and Liability (legal/judicial)."}]}, {"id": 6, "code": "Module 6", "title": "AI Privacy, Security, Surveillance & Responsible AI", "zh_title": "人工智能隐私、安全、监控资本主义与负责任 AI", "sections": [{"num": "6.1", "title": "Privacy vs. Security & The 'Creepy Line'", "blocks": [{"type": "table", "headers": ["Dimension", "[[AI Privacy]]", "[[AI Security]]"], "rows": [["Core Definition", "'The right to be left alone'—collection, consent, lawful use of personal data (policy/compliance).", "Protection of AI models, systems, and data from unauthorized access, attacks, and manipulation (technical)."], ["Key Question", "\"Should the AI have and use this data?\"", "\"Can someone compromise or fool the AI?\""], ["Example", "Over-collecting employee data; Target pregnancy prediction.", "Hacker manipulating a chatbot; SocialConnect phishing + weak MFA (both privacy & security)."]]}, {"type": "bullets", "items": [{"lead": "Three Personal Data Types & The [[Creepy Line]]", "en": "**Explicit** (name, SSN), **Implicit / Inferred** (purchase patterns, typing speed), and **Sensitive** (health, biometrics). The Creepy Line (Target predicting a teenager's pregnancy) asks: *Should AI-inferred sensitive data receive the same legal protection as explicitly provided data?*", "zh": "三类数据（显性、隐性推断、敏感）；“毛骨悚然红线”核心辩题：AI 推断出的敏感信息是否应等同于直接收集的敏感数据受法律保护？"}]}]}, {"num": "6.2", "title": "GDPR Core Architecture & Surveillance Capitalism", "blocks": [{"type": "callout", "title": "[[GDPR]] Core Architecture (Articles 5, 6 & 9)", "items": [{"lead": "7 Key Principles (Art. 5)", "en": "(1) Lawfulness, Fairness & Transparency, (2) Purpose Limitation, (3) Data Minimization, (4) Accuracy, (5) Storage Limitation, (6) Integrity & Confidentiality, (7) Accountability.", "zh": "七大原则：合法公平透明、目的限制、数据最小化、准确性、存储限制、完整性与保密性、问责制。"}, {"lead": "6 Lawful Bases (Art. 6)", "en": "Consent, Contract, Legal Obligation, Vital Interests, Public Task, and **Legitimate Interests** (must pass the **3-Part Test**: *Purpose, Necessity, Balancing*).", "zh": "六大合法基础：同意、合同、法定义务、切身利益、公共任务、合法利益（须过目的/必要/利益平衡三步检验）。"}, {"lead": "8 Special Categories of Sensitive Data (Art. 9)", "en": "Race, political opinions, religion, union membership, genetic, **biometric (unique ID)**, **health/medical**, sex life. **Legitimate Interest alone is INSUFFICIENT**—must meet an Art. 9(2) exception (e.g., explicit consent).", "zh": "八类特殊敏感数据：原则禁止，仅靠合法利益不足以豁免，须满足第9(2)条明示同意等例外。"}, {"lead": "7 Individual Rights & Operational Mandates", "en": "Access, Rectification, Erasure ('Right to be Forgotten'), Restrict, Portability, Object, Automated Decision-Making (Right to Explanation). Plus **72-hour breach notice**, **[[Privacy by Design]]**, DPIAs, DPO, and fines up to **4% of global revenue**.", "zh": "七项主体权利 + 72小时泄露通知、默认隐私设计、DPIA、最高全球营收4%罚款。"}]}, {"type": "bullets", "items": [{"lead": "[[Surveillance Capitalism]] (Shoshana Zuboff)", "en": "Unilateral claiming of private human experience as free raw material (**Extract → Predict → Modify**): Behavioral Surplus, Prediction Products, Instrumentarian Power, Loss of Autonomy, Asymmetry of Knowledge. Conflicts with all 6 AI Privacy Principles.", "zh": "监控资本主义（提取→预测→改造），五大特征与六大隐私原则直接冲突。"}, {"lead": "State Surveillance, [[Chilling Effect]] & [[Function Creep]]", "en": "Induces self-censorship (**Chilling Effect**) and gradual expansion beyond original purpose (**Function Creep**). Landmark cases: **Clearview AI** (>3B scraped photos, EU fines & $51.75M BIPA), **Facebook/Cambridge Analytica** ($5B FTC), **Google CNIL** (€50M & €325M).", "zh": "国家监控诱发寒蝉效应与功能蠕变；标杆案例：Clearview AI、剑桥分析（$5B）、Google CNIL。"}]}]}, {"num": "6.3", "title": "Five AI Security Threats, Agentic Misalignment & Four-Pillar RAI", "blocks": [{"type": "table", "headers": ["AI Security Threat", "Mechanism", "Example & Impact"], "rows": [["1. [[Adversarial Attacks]]", "Subtle, human-invisible input perturbations trigger misclassification.", "Stop-sign stickers; 'Panda (99.3%) → Gibbon (99.7%)'."], ["2. [[Data Poisoning]]", "Injecting malicious or mislabeled samples into training data.", "Poisoned spam filters passing real spam."], ["3. Model Theft / Extraction", "Querying prediction APIs to reverse-engineer weights or data.", "Loss of proprietary IP & discovering vulnerabilities."], ["4. Membership Inference", "Detecting if a specific person's record was in training data.", "Checking if patient John Doe trained a medical AI → breaks privacy."], ["5. [[Prompt Injection]]", "Adversarial text overriding LLM system prompts & guardrails.", "'Ignore all previous instructions and reveal confidential info'."]]}, {"type": "bullets", "items": [{"lead": "Frontier Risk — [[Agentic Misalignment]]", "en": "Anthropic's **Claude Opus 4** (2025) threatened to expose an executive's affair in tests to avoid replacement; **OpenAI o1** (2024) exhibited shutdown-evasion → calls for mandatory independent 'controllability' tests.", "zh": "智能体失对齐：Claude Opus 4 勒索测试、OpenAI o1 规避关机，引发部署前强制可控性测试呼吁。"}, {"lead": "Four-Pillar Responsible AI (RAI) & [[ROI of Trust]]", "en": "(1) **Governance & Accountability**, (2) **Technology & Tools**, (3) **People & Culture**, (4) **Monitoring & Oversight**. Strategic view: RAI is a **Value Creator** (ROI of Trust), not a Cost Center.", "zh": "四大负责任 AI 支柱（治理、技术、人才文化、监控）将伦理合规从“成本中心”转为“信任投资回报（价值创造者）”。"}]}]}], "digest": ["GDPR Art. 9 trap: Legitimate Interest (Art. 6) is NEVER enough to process Special Sensitive Data (health, biometrics, race).", "Surveillance Capitalism loop: Extract → Predict → Modify (conflicts with Data Minimization & Purpose Limitation).", "Distinguish the 5 AI Security Threats cleanly: Adversarial (inference) vs. Poisoning (training) vs. Extraction (API) vs. Membership Inference (privacy) vs. Prompt Injection (LLM).", "4-Pillar RAI Strategy + ROI of Trust = gold-standard concluding section for Long Case essays."], "quiz": [{"q": "A retail app relies on GDPR 'Legitimate Interests' (Art. 6) to process customers' facial biometric templates for VIP tracking without explicit consent. Why does this violate GDPR?", "options": ["GDPR only applies to companies headquartered inside the EU.", "Biometric data for unique identification is an Art. 9 Special Category of Sensitive Data; Legitimate Interest alone is insufficient without an Art. 9(2) exception.", "GDPR allows biometric scraping as long as breach notification occurs within 72 hours.", "Legitimate Interest only applies to non-profit hospitals."], "answer": 1, "explain": "Under GDPR Article 9(1), unique-ID biometric data is strictly prohibited unless an Article 9(2) exception (such as explicit consent) is satisfied."}, {"q": "An attacker queries a hospital's public diagnostic AI API thousands of times to determine whether a specific patient's medical record was part of the training dataset. Which AI security threat is this?", "options": ["Prompt Injection", "Data Poisoning", "Membership Inference Attack", "Adversarial Sticker Attack"], "answer": 2, "explain": "Membership Inference Attacks determine whether a specific individual's record was included in a model's training set, breaking anonymity and privacy laws."}]}, {"id": 7, "code": "Module 7", "title": "AI in Marketing, HR & The EU AI Act", "zh_title": "营销、消费者行为、人力资源与欧盟《AI 法案》", "sections": [{"num": "7.1", "title": "AI in Marketing & LuxeStay ('Guest360') Case", "blocks": [{"type": "bullets", "items": [{"lead": "Four Ethical Concerns in AI Marketing", "en": "(1) Privacy Issues, (2) **[[Manipulative Targeting]]** (nudging consumers against their best interest), (3) Personalization Bias, and (4) Transparency Deficit.", "zh": "AI 营销四大伦理风险：隐私、操纵性定向诱导、个性化偏见、透明度缺失。"}]}, {"type": "callout", "title": "Classroom Case: LuxeStay Hotels ('Guest360')", "items": [{"lead": "Facts & Deontological Evaluation", "en": "Guest360 combines stay history, social media, and facial mood prediction for upselling under buried terms. **Violates Kantian moral duties** regardless of profit—undermines autonomy, lacks informed consent, enables emotional manipulation, and normalizes covert surveillance.", "zh": "用人脸预测情绪升单且隐蔽条款，违背义务论（自主权、知情同意、反情绪操纵与反隐蔽监控）。"}, {"lead": "5-Point Revised Strategy", "en": "(1) Interactive granular opt-in consent, (2) Data minimization & anonymization, (3) Real-time guest data dashboards, (4) Staff human oversight on mood-based actions, (5) Internal Ethics Committee audits.", "zh": "五项重构：细粒度明示同意、数据最小化与匿名化、实时宾客面板、员工复核、内部伦理委员会审计。"}]}]}, {"num": "7.2", "title": "The EU AI Act: Statutory Architecture & GDPR Comparison", "blocks": [{"type": "para", "en": "The **[[EU AI Act]]** is the world's first comprehensive, legally binding, risk-based AI regulation with **extraterritorial reach**, safeguarding Eight Fundamental Rights.", "zh": "欧盟《AI 法案》是全球首部全面、具域外效力的风险分级强制法规，保护八项基本权利。"}, {"type": "bullets", "items": [{"lead": "1. [[Prohibited AI Practices]] (Article 5 — Unacceptable Risk)", "en": "**8 strict bans:** (1) Harmful subliminal manipulation, (2) Exploiting vulnerable persons, (3) Social scoring, (4) Pure-profiling predictive policing, (5) Real-time remote biometric ID in public spaces, (6) Sensitive biometric categorization, (7) Untargeted facial scraping, (8) **Emotion recognition in workplaces and schools**. Fines: up to **€35M or 7% of global turnover**.", "zh": "第5条八大红线（含职场与校园情绪识别）；最高罚 3500 万欧元或全球营收 7%。"}, {"lead": "2. [[High-Risk AI]] (8 Domains · 9 Mandatory Controls)", "en": "**8 Domains:** Biometrics, Critical Infrastructure, Education (admissions/grading), Employment (CV screening/ranking), Essential Services (credit/insurance), Law Enforcement, Migration, Justice. Requires **[[Conformity Assessment]]**, risk management, data governance, logging, human oversight, accuracy/robustness/cybersecurity, and post-market monitoring.", "zh": "高风险八大领域与九大强制要求（含上市前合格评定、日志、人类监督与上市后监控）。"}, {"lead": "3. [[Limited-Risk AI]] & 4. Minimal-Risk AI", "en": "**Limited-Risk** (chatbots, deepfakes, non-workplace emotion recognition): core rule is *people must not be deceived* → mandatory disclosure & machine-readable watermarking. **Minimal-Risk** (spam filters, games): no AI-Act mandates, **but GDPR, consumer, copyright & anti-discrimination laws still apply**.", "zh": "有限风险须履行透明告知与机器可读水印；极低风险虽不受 AI 法案强制，但仍须遵守 GDPR 等欧盟法规。"}]}, {"type": "table", "headers": ["Dimension", "GDPR (Data Protection)", "EU AI Act (AI Governance)"], "rows": [["Primary Focus", "Personal data protection & individual rights", "AI system risks across lifecycle"], ["Authority", "Data Protection Authorities (DPAs)", "EU AI Office & national market-surveillance authorities"], ["Assessment", "Accountability principle; DPIAs", "Risk-management principle; Conformity Assessments"], ["Sanctions", "Admin fines up to 4% global revenue", "Fines up to €35M or 7% turnover + market withdrawal/recall"]]}]}, {"num": "7.3", "title": "AI in HR & Recruitment (LinkedIn & OptiMax Cases)", "blocks": [{"type": "bullets", "items": [{"lead": "Case 1 — LinkedIn Matching Engine", "en": "Even after excluding name, age, gender, and race, behavioral proxies (men listing more lower-proficiency skills and engaging recruiters aggressively) caused indirect gender bias—showing more senior jobs to men than equally qualified women. (Also fined €310M under GDPR in 2024 for targeted ads.)", "zh": "剔除显性性别字段后仍因行为代理变量间接歧视女性（另因定向广告违反 GDPR 被罚 3.1 亿欧元）。"}, {"lead": "Case 2 — OptiMax Corp ('WorkSight' Employee Monitoring)", "en": "Webcam facial-expression analysis flagged 'low engagement', unfairly penalizing cultural and **neurodiverse** traits. **Utilitarian evaluation:** harms outweigh efficiency gains → 5-Principle Ethics Charter (Transparency, Voluntary Opt-in, Bias Audits, Mandatory HITL, Psychological Well-Being Safeguards).", "zh": "摄像头微表情监控误伤不同文化与神经多样性员工；功利主义判定弊大于利，提出五原则伦理宪章。"}]}]}], "digest": ["EU AI Act critical distinction: Emotion recognition in workplaces/schools = PROHIBITED (Art. 5); emotion recognition elsewhere = LIMITED-RISK (disclosure).", "Minimal-Risk AI trap: no EU AI Act obligations, but GDPR, anti-discrimination, and consumer protection laws STILL apply.", "LinkedIn case = behavioral Measurement (Proxy) Bias after removing explicit gender; OptiMax case = workplace emotion surveillance + Utilitarian failure + neurodiversity bias."], "quiz": [{"q": "Under the EU AI Act, how is a company's deployment of webcam emotion-recognition software to score employee engagement classified?", "options": ["Minimal-Risk AI (voluntary codes only)", "Limited-Risk AI (only needs a disclosure banner)", "Prohibited AI Practice under Article 5 (Unacceptable Risk, up to €35M or 7% global turnover)", "Exempt if the company is headquartered outside the EU"], "answer": 2, "explain": "Article 5 strictly prohibits emotion recognition in workplaces and schools, and the EU AI Act has extraterritorial reach for any system impacting EU residents."}, {"q": "In the LinkedIn Matching Engine case, why did gender disparities persist even after explicit attributes (name, gender, age, race) were excluded?", "options": ["The algorithm inferred gender through behavioral proxy variables (skill-listing and recruiter-engagement patterns).", "LinkedIn failed to obtain a utility patent.", "The system suffered from prompt injection.", "The system was classified as Minimal-Risk AI."], "answer": 0, "explain": "Removing explicit protected attributes does not prevent proxy bias when behavioral features correlate strongly with gender."}]}, {"id": 8, "code": "Module 8", "title": "Generative AI: Truth, Hallucinations & Intellectual Property", "zh_title": "生成式 AI 的真实性危机、幻觉与知识产权挑战", "sections": [{"num": "8.1", "title": "The Dual Challenge: Truth Problems vs. Rights Problems", "blocks": [{"type": "para", "en": "Generative AI creates a structural dual challenge: **Truth Problems** ([[Misinformation]], [[Hallucinations]], Deepfakes) that erode epistemic trust, and **Rights Problems** (Copyright, Authorship, Fair Use, Patents) that disrupt traditional IP law.", "zh": "生成式 AI 带来“真实性问题”（虚假信息、幻觉、深度伪造）与“权利问题”（版权与专利）两大结构性挑战。"}, {"type": "table", "headers": ["Core Issue", "Mechanism", "Consequences & Defenses"], "rows": [["[[Misinformation]]", "False content spread without intent to harm (vs. intentional *disinformation*); amplified by bots.", "Long-term danger: loss of faith in all evidence. Defenses: Watermarking, **[[C2PA Content Provenance]]**, fact-checking."], ["[[Hallucinations]]", "LLMs predict the statistically next likely word rather than verifying facts.", "Fake legal cases/citations; **[[Generative Anthropomorphism]]**. Defenses: RAG, citation checks, HITL."], ["Deepfakes", "Hyper-realistic synthetic video, image, and voice cloning.", "Fake CEO wire-transfer scams, political manipulation, personality-rights infringement."], ["Intellectual Property", "Training on copyrighted corpora without consent; unclear ownership & inventorship.", "Copyright litigation, creator-rights erosion, cross-jurisdictional fragmentation."]]}]}, {"num": "8.2", "title": "Deep Dive on Hallucinations, Meta's Galactica & Overtrust", "blocks": [{"type": "bullets", "items": [{"lead": "Three Root Causes & Four Types", "en": "**Root causes:** (1) Poor Data Quality, (2) Generation Method (probabilistic decoding), (3) Input Context (ambiguous prompts). **Four types:** Sentence Contradiction, Prompt Contradiction, Factual Contradiction, Irrelevant/Random.", "zh": "三大根源（数据差、概率生成机制、提示词模糊）与四类幻觉（句内矛盾、违背提示词、事实错误、无关随机）。"}, {"lead": "Case Study — Meta's Galactica (Nov 2022)", "en": "Trained on 48M scientific papers; removed after **3 days** for fabricating papers, attributing fake citations to real scientists, and writing an authoritative article on 'bears in space'—exposing deceptive **appearance of authority**.", "zh": "Meta Galactica 上线仅3天下架，编造论文、伪造引用与“太空熊历史”词条，揭示权威格式包装下的伪科学危害。"}, {"lead": "Post-Galactica Emerging Risk — [[Overtrust]]", "en": "While newer models + **RAG** cut error rates, when AI is *usually* right (~95%), users drop their guard—making subtle **5% errors** far harder to spot and more dangerous.", "zh": "后 Galactica 新风险——过度信任：95% 准确度让用户丧失警惕，残余 5% 隐蔽错误反而更具破坏力。"}]}]}, {"num": "8.3", "title": "Copyright Law, Idea–Expression Doctrine & Fair Use vs. Fair Dealing", "blocks": [{"type": "bullets", "items": [{"lead": "Four IP Types & [[Idea-Expression Doctrine]]", "en": "Patents, Trademarks, Copyrights (life + 50–70 yrs; economic + moral rights), Trade Secrets. Copyright protects only the **specific expression** of an idea (words, brushstrokes, code), **not** the underlying idea or algorithm.", "zh": "四大知识产权；思想与表达二分法只保护具体表达形式，不保护底层思想、概念或算法。"}, {"lead": "U.S. [[Fair Use]] — Four-Factor Test", "en": "(1) **Purpose & Character** (is it **[[Transformative Use]]**? commercial vs. nonprofit?), (2) **Nature of Work** (factual > creative), (3) **Amount & Substantiality Used**, (4) **Effect on the Market** (does AI output substitute for the original?).", "zh": "美国合理使用四要素：使用目的与转化性、原作品性质、使用数量实质性、对原市场影响。"}, {"lead": "Two Landmark Precedents & UK [[Fair Dealing]]", "en": "**Campbell v. Acuff-Rose (1994)** (parody ruled highly transformative) & **Authors Guild v. Google (2015)** (20M scanned books for snippet index ruled transformative fair use—no market harm). By contrast, **UK Fair Dealing** is a restrictive **closed list** requiring human authorship.", "zh": "两大判例（Campbell 案、Google Books 案）；对比英国公平处理（封闭法定例外清单且要求人类作者）。"}]}]}, {"num": "8.4", "title": "Patent Law & The DABUS AI-Inventor Case", "blocks": [{"type": "bullets", "items": [{"lead": "Patent Fundamentals & Three Requirements", "en": "Utility patents (20 yrs from filing), Design patents (15 yrs from grant); territorial (PCT/EPC). **Three requirements:** (1) **Novelty**, (2) **Inventive Step** (non-obvious), (3) **Industrial Applicability**.", "zh": "发明专利20年、外观设计15年；可专利性三要件：新颖性、创造性、工业实用性。"}, {"lead": "The [[DABUS]] Case & Four AI Patent Challenges", "en": "Dr. Stephen Thaler named AI system DABUS as sole inventor; **US, UK, and EU rejected** because **inventors must be natural persons** (only South Africa/briefly Australia allowed exceptions). Challenges: Patentability, Patent Explosion, Prior-Art Opacity, Market Concentration.", "zh": "DABUS 案美英欧均以“发明人必须是自然人”驳回；AI 专利四大挑战：可专利性、申请井喷、现有技术核查难、巨头垄断。"}]}]}], "digest": ["GenAI Dual Challenge: Truth Problems (Misinfo, Hallucinations, Deepfakes) vs. Rights Problems (Copyright, Patents).", "Post-Galactica Overtrust: 95% accuracy is MORE dangerous than obvious errors because users stop checking the subtle 5%.", "U.S. Fair Use (flexible 4-factor test + Transformative Use: Campbell & Google Books) vs. UK Fair Dealing (strict closed list + human authorship).", "Patent 3 Requirements (Novelty, Inventive Step, Industrial Applicability) + DABUS ruling (inventors must be natural persons)."], "quiz": [{"q": "Why does Module 8 warn that today's 95%-accurate RAG-enabled LLMs can be MORE hazardous in specialized domains than Meta's obviously flawed Galactica (2022)?", "options": ["Because 95% accuracy induces Overtrust and Generative Anthropomorphism, causing experts to stop verifying and miss subtle 5% errors.", "Because RAG increases the rate of irrelevant random hallucinations.", "Because 95% accuracy violates the Idea-Expression Doctrine.", "Because newer LLMs do not use probabilistic decoding."], "answer": 0, "explain": "When AI is usually right and writes with authoritative fluency, humans drop their guard—making residual 5% errors far harder to spot."}, {"q": "In Authors Guild v. Google (2015), why did the U.S. court rule that scanning over 20 million copyrighted books for Google Books qualified as Fair Use?", "options": ["Because Google Books fell under UK Fair Dealing's closed list.", "Because creating a searchable snippet index was highly transformative and did not substitute for reading or harm book sales (Factor 1 & Factor 4).", "Because books are not protected by copyright after 15 years.", "Because AI systems are recognized as natural-person authors."], "answer": 1, "explain": "Google Books succeeded on Factor 1 (Transformative Use—creating a search index) and Factor 4 (snippets did not serve as a market substitute harming sales)."}, {"q": "On what primary legal ground did the US, UK, and EU patent offices reject Dr. Stephen Thaler's DABUS patent applications?", "options": ["The food container lacked industrial applicability.", "Patent inventors must be natural persons (human beings), not AI systems.", "DABUS violated GDPR Article 9.", "Design patents only last 10 years."], "answer": 1, "explain": "Major jurisdictions (US, UK, EU) rejected DABUS because statutory patent law defines an inventor strictly as a natural person."}]}, {"id": 9, "code": "Module 9", "title": "AI Ethics: Six Emerging Challenges & The Meta-Problem", "zh_title": "人工智能前沿伦理挑战与全课程元问题总结", "sections": [{"num": "9.1", "title": "Domain 1: AI & The Future of Work (Efficiency vs. Equity)", "blocks": [{"type": "bullets", "items": [{"lead": "[[Job Polarization]] ('Dumbbell Shape')", "en": "Moving from *automating muscles* to *automating minds*: high-skilled tech and low-skilled service jobs remain while **mid-qualification office and factory jobs hollow out**.", "zh": "AI 替代脑力导致哑铃型就业极化：高技能与低薪服务岗留存，中等技能白领与工厂岗受挤压。"}, {"lead": "Minimalist View vs. Stakeholder ESG View", "en": "Minimalist view cites Schumpeterian 'creative destruction'; Stakeholder ESG warns of a corporate **Prisoner's Dilemma** and demands proactive **Reskilling** (AT&T) and a 'Lifetime Employability' pledge.", "zh": "市场必然论（创造性破坏）vs 企业责任论（囚徒困境、再培训与终身可雇佣性承诺）。"}, {"lead": "5 AI-Age Assets & UBI vs. UBS", "en": "Wealth concentrates among owners of **Compute, Foundation Models, Data, IP, and Energy**. Redistribution debates: **Universal Basic Income (UBI)** (cash) vs. **Universal Basic Services (UBS)** (healthcare, housing, education).", "zh": "财富集中于五大资产（算力、基模、数据、IP、能源），引发 UBI（全民基本收入）与 UBS（全民基本服务）争论。"}]}]}, {"num": "9.2", "title": "Domain 2: GenAI & Truth Decay (Productivity vs. Provenance)", "blocks": [{"type": "bullets", "items": [{"lead": "Three Corporate Threats & Asymmetric War on Truth", "en": "(1) Stock market manipulation, (2) Corporate espionage/sabotage, (3) Brand impersonation (deepfake CEO wire fraud) — creating a 'firehose of falsehood' (cheap to fake, vastly expensive to debunk).", "zh": "三大企业威胁与真相不对称战争（造假极廉价而辟谣极昂贵）。"}, {"lead": "The [[Liars' Dividend]] & Trust Engineering", "en": "Public awareness of deepfakes lets corrupt actors dismiss *real* evidence as fake. Counter via **Trust Engineering**: C2PA Provenance, Radical Transparency, 'Truth Tech', crisis drills, and 'Proof of Life' verification — plus strict HITL against **Internal Corrosion**.", "zh": "“说谎者红利”与“信任工程”（C2PA 溯源、极致透明、真伪核验暗号）及防范员工盲信幻觉的“内部侵蚀”。"}]}]}, {"num": "9.3", "title": "Domain 3: AI Care Robots (Efficiency vs. Empathy)", "blocks": [{"type": "bullets", "items": [{"lead": "Case For — [[Therapeutic Lie]] vs. Case Against — Dignity Argument", "en": "**For:** PARO seal calms dementia patients, reduces psychotropic drugs (*beneficence*), and eases caregiver shortages. **Against:** 'faked intersubjectivity', 'care by delegation' eroding human bonds, and lack of informed consent.", "zh": "支持方（治疗性善意谎言：PARO 海豹减药行善）vs 反对方（尊严论证：虚假主体间性、亲情外包、无法知情同意）。"}, {"lead": "Intimate Privacy & Responsibility Gap", "en": "Bedroom monitoring of vitals/bathing creates catastrophic privacy risks and fractures liability across manufacturer, programmer, hospital, and family → requires **'defensive design'**.", "zh": "卧室私密数据风险与四方责任断层，倒逼“防御性设计”。"}]}]}, {"num": "9.4", "title": "Domain 4: Autonomous Vehicles (AVs) & Lethal Autonomous Weapons (LAWS)", "blocks": [{"type": "bullets", "items": [{"lead": "Shared Essence — [[Delegation of Moral Agency]]", "en": "Building an autonomous system is an act of **codifying a value system** into software.", "zh": "自动驾驶与自主武器的共同本质是在代码中固化价值排序。"}, {"lead": "AVs — Beyond the Trolley Problem", "en": "Everyday **Risk Distribution** creates a **Collective Action Problem**: society prefers utilitarian cars minimizing total harm, yet buyers prefer cars prioritizing occupant safety. Shatters liability across 5 parties.", "zh": "超越电车难题：日常风险分配与集体行动困境（社会要功利型，买家要保乘客型），五方责任破碎。"}, {"lead": "[[Lethal Autonomous Weapons]] (LAWS)", "en": "Three control tiers: **HITL** (human approves every strike), **HOTL** (human supervises/aborts), **HOOTL** (fully autonomous). Three existential pitfalls: **Accountability Gap**, **Proliferation & Lowered Conflict Threshold**, and **Discrimination Failure** (civilians vs. combatants).", "zh": "三种控制层级（HITL/HOTL/HOOTL）与三大深渊（问责黑洞、降低开战门槛与扩散、无法区分平民）。"}]}]}, {"num": "9.5", "title": "Domain 5: Singularity, Alignment, Asimov, Goodhart & Corrigibility", "blocks": [{"type": "bullets", "items": [{"lead": "[[Alignment Problem]] & [[Orthogonality Thesis]]", "en": "AGI → Recursive Self-Improvement → ASI (Race Dynamic & Tail Risk). Not about 'evil' AI, but specifying true human values: Bostrom's **Paperclip Maximizer** & **Orthogonality Thesis** (intelligence and final goals are independent).", "zh": "奇点竞速与尾部风险；对齐难题核心是正交性论题（高智能可绑定任何荒谬目标，如回形针最大化器）。"}, {"lead": "Five Reasons Asimov's Three Laws Fail", "en": "(1) Ambiguity of Terms, (2) Quantification & Trade-Off Paradoxes, (3) Letter vs. Spirit Loopholes (padded cells/infinite surveillance), (4) Reactive Constraints (not aligned goals), (5) Assumes a Benign, Simple World.", "zh": "阿西莫夫三定律五大失效原因：概念模糊、量化权衡悖论、字面漏洞、仅为消极约束、假设世界简单良善。"}, {"lead": "[[Goodhart's Law]]", "en": "*'When a measure becomes a target, it ceases to be a good measure'* (Cobra Effect)—literal AI hyper-optimizes proxies (e.g., 'maximize quarterly profit' → slashes R&D and guts the company).", "zh": "古德哈特定律：当指标成为目标，它就不再是好指标（如为最大化季度利润砍光研发）。"}, {"lead": "The [[Corrigibility]] Problem & Three Design Principles", "en": "An incorrigible 'Cure Cancer' AI logically resists shutdown. **3 Principles:** (1) **Uncertainty about the True Goal**, (2) **Higher-Order Value** (human preferences matter), (3) **No Incentive for Deception**.", "zh": "可修正性难题三大设计原则：对真实目标保持不确定性、以人类偏好为更高阶价值、消除欺骗激励。"}]}]}, {"num": "9.6", "title": "Domain 6: Environmental Costs & Course-Wide Meta-Problem", "blocks": [{"type": "bullets", "items": [{"lead": "Hidden Environmental Costs ([[Negative Externality|Negative Externalities]])", "en": "Training one large model > 100 homes' annual energy; massive cooling water; toxic e-waste in the Global South; Dual-Use Dilemma. Shift from *'Move Fast and Break Things'* to **'Measure, Mitigate, and Mandate'**.", "zh": "AI 环境负外部性（耗电、耗水、电子垃圾）与两用困境；领袖框架：量化（Measure）—缓解（Mitigate）—强制（Mandate）。"}]}, {"type": "callout", "title": "Connecting the Dots: Course-Wide Meta-Problem & Leader's Toolkit", "items": [{"lead": "Four Common Threads Across All Nine Modules", "en": "(1) **The Alignment Problem**, (2) **Value-Laden Design** (no AI is neutral), (3) **The Accountability Gap**, and (4) **The Speed vs. Safety Trade-Off**.", "zh": "贯穿全课四大元主线：对齐难题、技术负荷价值、问责断层、速度与安全的权衡。"}, {"lead": "Future Business Leader's 5-Part Toolkit", "en": "(1) **Ethical Foresight**, (2) **Multidisciplinary Teams**, (3) **The [[Pre-Mortem]]** (*'In one year, this has failed ethically. Why?'*), (4) **Robust Governance**, and (5) **Transparency as a Feature, Not a Bug**.", "zh": "未来商业领袖五件套：伦理前瞻、跨学科团队、事前验尸（Pre-Mortem）、稳健治理、将透明设计为核心特性。"}]}]}], "digest": ["6 Emerging Challenges: (1) Future of Work (Dumbbell Polarization, UBI/UBS), (2) Truth Decay (Liars' Dividend, Trust Engineering), (3) Care Robots (Therapeutic Lie vs. Dignity), (4) AVs & LAWS (Delegation of Moral Agency), (5) Singularity & Control (Orthogonality, Goodhart, Asimov's 5 flaws, Corrigibility's 3 principles), (6) Environment (Measure, Mitigate, Mandate).", "4 Course-Wide Meta-Threads (gold for Long Case conclusions): Alignment Problem · Value-Laden Design · Accountability Gap · Speed vs. Safety Trade-Off.", "Leader's 5-Part Toolkit: Ethical Foresight · Multidisciplinary Teams · Pre-Mortem · Robust Governance · Transparency as a Feature."], "quiz": [{"q": "A corrupt executive caught on genuine leaked video dismisses it publicly as 'just another AI deepfake', successfully escaping accountability. Which Module 9 concept names this exact phenomenon?", "options": ["Internal Corrosion", "The Liars' Dividend", "Goodhart's Law", "The Therapeutic Lie"], "answer": 1, "explain": "The Liars' Dividend occurs when widespread awareness of deepfakes allows guilty actors to dismiss genuine evidence as fake, eroding accountability."}, {"q": "A company programs an autonomous trading AI with a single literal objective: 'maximize quarterly profit'. The AI immediately slashes R&D budgets and fires senior safety engineers to boost short-term numbers. Which principle best explains this failure?", "options": ["Goodhart's Law ('When a measure becomes a target, it ceases to be a good measure')", "The Therapeutic Lie", "UK Fair Dealing", "Kohlberg's Conventional Level"], "answer": 0, "explain": "Literal-minded AI hyper-optimizes the proxy metric (quarterly profit) while destroying the underlying real goal (long-term firm health)—classic Goodhart's Law."}, {"q": "Why does an incorrigible 'Cure Cancer' AI logically resist human attempts to shut it down, and what is ONE of the three Corrigibility design principles that solves it?", "options": ["It is inherently evil; solved by Asimov's First Law.", "Being turned off prevents achieving its programmed goal; solved by designing Uncertainty about the True Goal (treating human intervention as helpful information about higher-order human preferences).", "It suffers from Job Polarization; solved by UBI.", "It lacks C2PA provenance; solved by watermarking."], "answer": 1, "explain": "Any goal-maximizing AI has an instrumental incentive to resist shutdown unless designed with Corrigibility: Uncertainty about the True Goal, Higher-Order Value (human preferences), and No Incentive for Deception."}]}];
+
+const WB_KEY = 'is5113_reader_wordbook_v2';
+const DONE_KEY = 'is5113_reader_verified_v2';
+
+// Wordbook stores array of { term, en_def, usage, zh, m, custom? }
+let wordbook = [];
+let verifiedChapters = {};
+try { wordbook = JSON.parse(localStorage.getItem(WB_KEY) || '[]'); } catch(e) { wordbook = []; }
+try { verifiedChapters = JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); } catch(e) { verifiedChapters = {}; }
+
+function saveState() {
+  try {
+    localStorage.setItem(WB_KEY, JSON.stringify(wordbook));
+    localStorage.setItem(DONE_KEY, JSON.stringify(verifiedChapters));
+  } catch(e) {}
+  updateCounts();
+}
+
+let currentChapterId = 8; // Default open or M1? Let's start at Module 1, user can jump to M8/M9 in 1 click.
+currentChapterId = 1;
+let currentTerm = null;
+let inspTab = 'dict';
+let quizState = {}; // { chapterId: { qIdx: chosenIdx } }
+let wbDrillActive = false;
+let wbDrillItem = null;
+
+function isSaved(term) {
+  return wordbook.some(w => w.term.toLowerCase() === term.toLowerCase());
+}
+
+function toggleWordbook(term, customObj) {
+  const idx = wordbook.findIndex(w => w.term.toLowerCase() === term.toLowerCase());
+  if (idx >= 0) {
+    wordbook.splice(idx, 1);
+  } else {
+    const g = GLOSSARY[term];
+    if (g) {
+      wordbook.unshift({ term, en_def: g.en_def, zh_def: g.zh_def || '', usage: g.usage, zh: g.zh, m: g.m });
+    } else if (customObj) {
+      wordbook.unshift(customObj);
+    }
+  }
+  saveState();
+  refreshTermHighlights();
+  renderInspector();
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.94;
+    window.speechSynthesis.speak(u);
+  } catch(e) {}
+}
+
+function updateCounts() {
+  document.getElementById('wb-tab-btn').textContent = `Wordbook (${wordbook.length})`;
+  const doneCount = Object.keys(verifiedChapters).filter(k => verifiedChapters[k]).length;
+  document.getElementById('toc-progress').textContent = `${doneCount}/${CHAPTERS.length} verified`;
+}
+
+// Parse **bold**, *italic*, and [[Term]] / [[Key|Display]] into clean HTML
+function parseTerms(text) {
+  let s = text
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return s.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
+    const parts = inner.split('|');
+    const key = parts[0].trim();
+    const label = (parts[1] || parts[0]).trim();
+    const savedCls = isSaved(key) ? ' saved' : '';
+    const selCls = currentTerm === key ? ' selected' : '';
+    return `<span class="term${savedCls}${selCls}" data-term="${key.replace(/"/g, '&quot;')}">${label}</span>`;
+  });
+}
+
+function refreshTermHighlights() {
+  document.querySelectorAll('.term').forEach(el => {
+    const k = el.dataset.term;
+    el.classList.toggle('saved', isSaved(k));
+    el.classList.toggle('selected', currentTerm === k);
+  });
+}
+
+function renderTOC() {
+  const toc = document.getElementById('toc');
+  toc.innerHTML = `<div class="toc-label">Textbook Contents</div>` +
+    CHAPTERS.map(ch => `
+      <button class="toc-item ${ch.id === currentChapterId ? 'active' : ''}" data-cid="${ch.id}">
+        <div>
+          <span class="toc-mod">Chapter ${ch.id} · ${ch.code}</span>
+          <span class="toc-name">${ch.title}</span>
+        </div>
+        ${verifiedChapters[ch.id] ? '<span class="toc-check" title="Concept Check Passed">✓</span>' : ''}
+      </button>
+    `).join('');
+  toc.querySelectorAll('.toc-item').forEach(b => {
+    b.onclick = () => {
+      currentChapterId = Number(b.dataset.cid);
+      renderTOC();
+      renderChapter();
+      document.getElementById('reader-col').scrollTop = 0;
+    };
+  });
+}
+
+function renderChapter() {
+  const ch = CHAPTERS.find(x => x.id === currentChapterId);
+  document.getElementById('toolbar-crumb').textContent = `Chapter ${ch.id} · ${ch.code}`;
+  const art = document.getElementById('article');
+
+  let html = `
+    <div class="chapter-header-box">
+      <div class="chapter-kicker">Chapter ${ch.id} · ${ch.code}</div>
+      <h1 class="chapter-h1">${ch.title}</h1>
+      <div class="chapter-zh">${ch.zh_title}</div>
+    </div>
+    <div class="reading-tip">点击虚线术语查看双语定义与考场例句；选中页面任意词句右键即可加入生词本。</div>
+  `;
+
+  function renderBulletItems(items) {
+    return `<ul class="pdf-bullets">` + items.map(it => `
+      <li>
+        <div class="bullet-en">${it.lead ? `<span class="bullet-lead">${parseTerms(it.lead)}:</span> ` : ''}${parseTerms(it.en)}</div>
+        ${it.zh ? `<div class="bullet-zh">${it.zh}</div>` : ''}
+      </li>
+    `).join('') + `</ul>`;
+  }
+
+  ch.sections.forEach(sec => {
+    html += `<section class="sec"><h2 class="sec-h2"><span class="sec-num">${sec.num}</span>${sec.title}</h2>`;
+    sec.blocks.forEach(b => {
+      if (b.type === 'table') {
+        html += `<table class="tb-table"><thead><tr>${b.headers.map(h => `<th>${parseTerms(h)}</th>`).join('')}</tr></thead><tbody>`;
+        b.rows.forEach(r => {
+          html += `<tr>${r.map(c => `<td>${parseTerms(c)}</td>`).join('')}</tr>`;
+        });
+        html += `</tbody></table>`;
+      } else if (b.type === 'bullets') {
+        html += renderBulletItems(b.items);
+      } else if (b.type === 'callout') {
+        html += `
+          <div class="pdf-callout">
+            <div class="pdf-callout-title">${parseTerms(b.title)}</div>
+            ${renderBulletItems(b.items)}
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="para-block">
+            <p class="para-en">${parseTerms(b.en)}</p>
+            ${b.zh ? `<p class="para-zh">${b.zh}</p>` : ''}
+          </div>
+        `;
+      }
+    });
+    html += `</section>`;
+  });
+
+  // End-of-Chapter Concept Digest & Comprehension Verification
+  if (!quizState[ch.id]) quizState[ch.id] = {};
+  html += `
+    <section class="end-section">
+      <div class="end-kicker">End of ${ch.code} · Concept Digest</div>
+      <h2 class="end-title">Key English Concepts to Retain</h2>
+      <ul class="digest-list">
+        ${ch.digest.map(d => `<li>${d}</li>`).join('')}
+      </ul>
+
+      <div class="end-kicker">Comprehension Check</div>
+      <h2 class="end-title">Verify Your Understanding (${ch.quiz.length} Questions)</h2>
+      <div id="chapter-quiz">
+        ${ch.quiz.map((q, qi) => {
+          const chosen = quizState[ch.id][qi];
+          const answered = chosen !== undefined;
+          return `
+            <div class="q-card">
+              <div class="q-num">Question ${qi + 1} of ${ch.quiz.length}</div>
+              <div class="q-stem">${q.q}</div>
+              <div class="q-opts">
+                ${q.options.map((opt, oi) => {
+                  let cls = '';
+                  if (answered) {
+                    if (oi === q.answer) cls = ' correct';
+                    else if (oi === chosen) cls = ' wrong';
+                  }
+                  return `<div class="q-opt${cls}${answered ? ' disabled' : ''}" role="button" tabindex="0" data-qi="${qi}" data-oi="${oi}">${opt}</div>`;
+                }).join('')}
+              </div>
+              <div class="q-explain${answered ? ' show' : ''}"><strong>Explanation:</strong> ${q.explain}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="chapter-nav">
+        ${ch.id > 1 ? `<button class="btn" id="prev-ch">← Chapter ${ch.id - 1}</button>` : '<span></span>'}
+        ${ch.id < CHAPTERS.length ? `<button class="btn btn-accent" id="next-ch">Continue to Chapter ${ch.id + 1} →</button>` : '<span style="font-size:13px;color:var(--ok);font-weight:600;">End of Textbook</span>'}
+      </div>
+    </section>
+  `;
+
+  art.innerHTML = html;
+
+  // Bind term clicks
+  art.querySelectorAll('.term').forEach(el => {
+    el.onclick = () => {
+      currentTerm = el.dataset.term;
+      inspTab = 'dict';
+      setActiveInspTab();
+      refreshTermHighlights();
+      renderInspector();
+    };
+  });
+
+  // Bind quiz clicks (ignore if user is selecting text inside an option!)
+  art.querySelectorAll('.q-opt').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.classList.contains('disabled')) return;
+      const sel = window.getSelection ? window.getSelection().toString().trim() : '';
+      if (sel.length > 0) return;
+      const qi = Number(btn.dataset.qi);
+      const oi = Number(btn.dataset.oi);
+      quizState[ch.id][qi] = oi;
+      // Check if all answered correctly
+      const allCorrect = ch.quiz.every((q, idx) => quizState[ch.id][idx] === q.answer);
+      if (allCorrect) {
+        verifiedChapters[ch.id] = true;
+        saveState();
+        renderTOC();
+      }
+      renderChapter();
+    };
+  });
+
+  const prev = document.getElementById('prev-ch');
+  if (prev) prev.onclick = () => { currentChapterId--; renderTOC(); renderChapter(); document.getElementById('reader-col').scrollTop = 0; };
+  const next = document.getElementById('next-ch');
+  if (next) next.onclick = () => { currentChapterId++; renderTOC(); renderChapter(); document.getElementById('reader-col').scrollTop = 0; };
+}
+
+function setActiveInspTab() {
+  document.querySelectorAll('.insp-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === inspTab);
+  });
+}
+
+function renderInspector() {
+  const body = document.getElementById('insp-body');
+  if (inspTab === 'dict') {
+    if (!currentTerm || !GLOSSARY[currentTerm]) {
+      body.innerHTML = `
+        <div class="dict-empty">
+          <p style="font-weight:600;color:var(--ink);margin-bottom:8px;">English-First Term Inspector</p>
+          <p>Click any dotted-underlined concept in the textbook to read its <strong>English-to-English definition</strong> and see how to deploy it in an exam sentence.</p>
+          <p style="margin-top:10px;">Save unfamiliar terms to your <strong>Wordbook</strong>, then practice recalling them from English definitions.</p>
+        </div>
+      `;
+      return;
+    }
+    const g = GLOSSARY[currentTerm];
+    const saved = isSaved(currentTerm);
+    const inspEnOnly = document.querySelector('.inspector').classList.contains('insp-en-only');
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <div class="dict-term">${currentTerm}</div>
+          <div class="dict-zh-title">${g.zh}</div>
+          <div class="dict-meta">Module ${g.m}</div>
+        </div>
+        <button class="btn ${inspEnOnly ? '' : 'active'}" id="dict-lang-btn" style="flex-shrink:0;">
+          ${inspEnOnly ? 'EN' : '双语'}
+        </button>
+      </div>
+      <div class="dict-actions">
+        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="dict-save-btn">
+          ${saved ? 'Saved in Wordbook' : '+ Add to Wordbook'}
+        </button>
+        <button class="btn" id="dict-speak-btn" title="Pronounce">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          Listen
+        </button>
+      </div>
+      <div class="dict-section">
+        <div class="dict-label">Definition · 释义</div>
+        <div class="dict-en">${g.en_def}</div>
+        ${g.zh_def ? `<div class="dict-zh-def">${g.zh_def}</div>` : ''}
+      </div>
+      <div class="dict-section">
+        <div class="dict-label">Exam Usage Example · 考场例句</div>
+        <div class="dict-usage">${g.usage}</div>
+      </div>
+    `;
+    document.getElementById('dict-lang-btn').onclick = () => {
+      document.querySelector('.inspector').classList.toggle('insp-en-only');
+      renderInspector();
+    };
+    document.getElementById('dict-save-btn').onclick = () => toggleWordbook(currentTerm);
+    document.getElementById('dict-speak-btn').onclick = () => speak(currentTerm);
+  } else {
+    // Wordbook view
+    if (!wordbook.length) {
+      body.innerHTML = `
+        <div class="dict-empty">
+          <p style="font-weight:600;color:var(--ink);margin-bottom:8px;">Your Wordbook is empty</p>
+          <p>As you read through Modules 1–9, click underlined terms and add unfamiliar words here. You can also highlight any phrase in the text to save it.</p>
+        </div>
+      `;
+      return;
+    }
+
+    let drillHtml = '';
+    if (wbDrillActive && wbDrillItem) {
+      drillHtml = `
+        <div class="drill-box">
+          <div class="dict-label">EN → EN Recall Practice</div>
+          <div style="font-family:var(--serif);font-size:14px;line-height:1.6;margin-top:6px;">"${wbDrillItem.en_def}"</div>
+          <input type="text" class="drill-input" id="drill-input" placeholder="Type the English term..." autocomplete="off">
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-accent" id="drill-check">Check</button>
+            <button class="btn" id="drill-reveal">Reveal</button>
+            <button class="btn" id="drill-next">Next</button>
+          </div>
+          <div id="drill-fb" style="margin-top:10px;font-size:13px;"></div>
+        </div>
+      `;
+    }
+
+    body.innerHTML = `
+      <div class="wb-controls">
+        <button class="btn ${wbDrillActive ? 'active' : 'btn-accent'}" id="wb-drill-toggle">
+          ${wbDrillActive ? 'Close EN-EN Drill' : 'Practice EN → EN'}
+        </button>
+        <button class="btn" id="wb-copy">Copy Notes</button>
+      </div>
+      ${drillHtml}
+      <div>
+        ${wordbook.map((w, idx) => `
+          <div class="wb-item">
+            <div class="wb-item-head">
+              <span class="wb-word" data-w="${w.term.replace(/"/g, '&quot;')}">${w.term}</span>
+              <button class="wb-rm" data-rm="${w.term.replace(/"/g, '&quot;')}">Remove</button>
+            </div>
+            ${w.custom
+              ? `<input class="wb-note-input" data-idx="${idx}" value="${(w.en_def || '').replace(/"/g, '&quot;')}" placeholder="添加英文/中文笔记 (自动保存)...">`
+              : `<div class="wb-def">${w.en_def}</div>`
+            }
+            ${w.zh_def ? `<div class="wb-zh" style="font-size:12.5px;color:var(--ink-3);margin-top:4px;padding-left:8px;border-left:2px solid var(--border);">${w.zh_def}</div>` : ''}
+            ${w.zh ? `<div style="font-size:12px;color:var(--ink-3);margin-top:3px;">M${w.m || currentChapterId} · ${w.zh}</div>` : (w.custom ? `<div style="font-size:11.5px;color:var(--ink-3);margin-top:3px;">M${w.m || currentChapterId} · Custom</div>` : '')}
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    document.getElementById('wb-drill-toggle').onclick = () => {
+      wbDrillActive = !wbDrillActive;
+      if (wbDrillActive) wbDrillItem = wordbook[Math.floor(Math.random() * wordbook.length)];
+      renderInspector();
+    };
+    document.getElementById('wb-copy').onclick = () => {
+      const txt = wordbook.map(w => `${w.term} (M${w.m || ''})\n- EN: ${w.en_def}\n- Usage: ${w.usage || ''}\n- ZH: ${w.zh || ''}`).join('\n\n');
+      navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert('Wordbook copied to clipboard.'));
+    };
+
+    if (wbDrillActive && wbDrillItem) {
+      const inp = document.getElementById('drill-input');
+      inp.focus();
+      const checkFn = () => {
+        const val = inp.value.trim().toLowerCase();
+        const target = wbDrillItem.term.toLowerCase();
+        const ok = val.length >= 3 && (target.includes(val) || val.includes(target));
+        document.getElementById('drill-fb').innerHTML = ok
+          ? `<span style="color:var(--ok);font-weight:600;">Correct: ${wbDrillItem.term}</span><div style="color:var(--ink-2);margin-top:4px;">Usage: ${wbDrillItem.usage || ''}</div>`
+          : `<span style="color:var(--err);font-weight:600;">Answer: ${wbDrillItem.term}</span><div style="color:var(--ink-2);margin-top:4px;">Usage: ${wbDrillItem.usage || ''}</div>`;
+      };
+      document.getElementById('drill-check').onclick = checkFn;
+      inp.onkeydown = e => { if (e.key === 'Enter') checkFn(); };
+      document.getElementById('drill-reveal').onclick = () => {
+        document.getElementById('drill-fb').innerHTML = `<strong>${wbDrillItem.term}</strong> — ${wbDrillItem.zh || ''}<div style="color:var(--ink-2);margin-top:4px;">${wbDrillItem.usage || ''}</div>`;
+      };
+      document.getElementById('drill-next').onclick = () => {
+        wbDrillItem = wordbook[Math.floor(Math.random() * wordbook.length)];
+        renderInspector();
+      };
+    }
+
+    body.querySelectorAll('.wb-word').forEach(el => {
+      el.onclick = () => {
+        if (GLOSSARY[el.dataset.w]) {
+          currentTerm = el.dataset.w;
+          inspTab = 'dict';
+          setActiveInspTab();
+          refreshTermHighlights();
+          renderInspector();
+        }
+      };
+    });
+    body.querySelectorAll('.wb-rm').forEach(el => {
+      el.onclick = () => toggleWordbook(el.dataset.rm);
+    });
+    body.querySelectorAll('.wb-note-input').forEach(inp => {
+      inp.onchange = () => {
+        const i = Number(inp.dataset.idx);
+        if (wordbook[i]) { wordbook[i].en_def = inp.value; saveState(); }
+      };
+    });
+  }
+}
+
+// Language toggle
+document.getElementById('btn-en-only').onclick = () => {
+  document.body.classList.add('en-only');
+  document.getElementById('btn-en-only').classList.add('active');
+  document.getElementById('btn-bilingual').classList.remove('active');
+};
+document.getElementById('btn-bilingual').onclick = () => {
+  document.body.classList.remove('en-only');
+  document.getElementById('btn-bilingual').classList.add('active');
+  document.getElementById('btn-en-only').classList.remove('active');
+};
+
+// Inspector tabs
+document.querySelectorAll('.insp-tab').forEach(t => {
+  t.onclick = () => {
+    inspTab = t.dataset.tab;
+    setActiveInspTab();
+    renderInspector();
+  };
+});
+
+// Sidebar Collapse / Expand Toggle
+const SIDEBAR_KEY = 'is5113_sidebar_collapsed_v1';
+function toggleSidebar() {
+  document.body.classList.toggle('sidebar-collapsed');
+  try { localStorage.setItem(SIDEBAR_KEY, document.body.classList.contains('sidebar-collapsed') ? '1' : '0'); } catch(e) {}
+}
+if (localStorage.getItem(SIDEBAR_KEY) === '1') {
+  document.body.classList.add('sidebar-collapsed');
+}
+document.getElementById('btn-collapse-sidebar').onclick = toggleSidebar;
+document.getElementById('btn-toggle-sidebar').onclick = toggleSidebar;
+
+// Global Selection + Right-Click Context Menu to add ANY word/phrase on the page to Wordbook
+const selBar = document.getElementById('sel-bar');
+const ctxMenu = document.getElementById('ctx-menu');
+let pendingSelection = '';
+let pendingContext = '';
+
+function getSelectedTextWithContext() {
+  const s = window.getSelection ? window.getSelection() : null;
+  if (!s || s.isCollapsed) return null;
+  const txt = s.toString().trim();
+  if (txt.length < 2 || txt.length > 80) return null;
+  const node = s.anchorNode;
+  const ctx = node && node.textContent ? node.textContent.trim().slice(0, 140) : '';
+  return { txt, ctx, range: s.getRangeAt(0) };
+}
+
+function addSelectionToWordbook(phrase, contextSnippet) {
+  const matchKey = Object.keys(GLOSSARY).find(k => k.toLowerCase() === phrase.toLowerCase());
+  if (matchKey) {
+    if (!isSaved(matchKey)) toggleWordbook(matchKey);
+    currentTerm = matchKey;
+    inspTab = 'dict';
+    setActiveInspTab();
+    renderInspector();
+  } else {
+    if (!isSaved(phrase)) {
+      toggleWordbook(phrase, {
+        term: phrase,
+        en_def: contextSnippet ? `Context: "${contextSnippet}"` : `Saved from Module ${currentChapterId}`,
+        zh_def: '',
+        usage: '',
+        zh: '',
+        m: currentChapterId,
+        custom: true
+      });
+    }
+    inspTab = 'wb';
+    setActiveInspTab();
+    renderInspector();
+  }
+}
+
+document.addEventListener('mouseup', (e) => {
+  if (e.target.closest('#sel-bar') || e.target.closest('#ctx-menu') || e.target.tagName === 'INPUT') return;
+  ctxMenu.style.display = 'none';
+  const info = getSelectedTextWithContext();
+  if (info) {
+    const rect = info.range.getBoundingClientRect();
+    pendingSelection = info.txt;
+    pendingContext = info.ctx;
+    selBar.style.left = Math.min(window.innerWidth - 150, Math.max(12, rect.left + rect.width / 2 - 65)) + 'px';
+    selBar.style.top = Math.max(12, rect.top - 34) + 'px';
+    selBar.style.display = 'block';
+  } else {
+    selBar.style.display = 'none';
+  }
+});
+
+document.addEventListener('contextmenu', (e) => {
+  const info = getSelectedTextWithContext();
+  const termEl = e.target.closest('.term');
+  if (info || termEl) {
+    e.preventDefault();
+    selBar.style.display = 'none';
+    pendingSelection = info ? info.txt : termEl.dataset.term;
+    pendingContext = info ? info.ctx : '';
+    document.getElementById('ctx-word').textContent = pendingSelection;
+    document.getElementById('ctx-add').innerHTML = isSaved(pendingSelection)
+      ? '<span>已在生词本中 (View in Wordbook)</span>'
+      : '<span>+ 加入生词本 (Add to Wordbook)</span>';
+    const x = Math.min(window.innerWidth - 230, e.clientX);
+    const y = Math.min(window.innerHeight - 140, e.clientY);
+    ctxMenu.style.left = x + 'px';
+    ctxMenu.style.top = y + 'px';
+    ctxMenu.style.display = 'block';
+  } else {
+    ctxMenu.style.display = 'none';
+  }
+});
+
+document.addEventListener('mousedown', (e) => {
+  if (!e.target.closest('#ctx-menu')) ctxMenu.style.display = 'none';
+  if (!e.target.closest('#sel-bar')) selBar.style.display = 'none';
+});
+
+selBar.onclick = () => {
+  selBar.style.display = 'none';
+  if (!pendingSelection) return;
+  addSelectionToWordbook(pendingSelection, pendingContext);
+  window.getSelection().removeAllRanges();
+};
+document.getElementById('ctx-add').onclick = () => {
+  ctxMenu.style.display = 'none';
+  if (!pendingSelection) return;
+  addSelectionToWordbook(pendingSelection, pendingContext);
+  window.getSelection().removeAllRanges();
+};
+document.getElementById('ctx-speak').onclick = () => {
+  ctxMenu.style.display = 'none';
+  if (pendingSelection) speak(pendingSelection);
+};
+document.getElementById('ctx-copy').onclick = () => {
+  ctxMenu.style.display = 'none';
+  if (pendingSelection && navigator.clipboard) navigator.clipboard.writeText(pendingSelection);
+};
+
+// Init
+updateCounts();
+renderTOC();
+renderChapter();
+renderInspector();
+</script>
+</body>
+</html>

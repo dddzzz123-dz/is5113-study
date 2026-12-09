@@ -25,6 +25,7 @@
   --serif: Georgia, Cambria, 'Times New Roman', 'Noto Serif SC', 'Songti SC', serif;
   --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --reader-size: 15px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -59,11 +60,48 @@ body.sidebar-collapsed .sidebar {
   .shell { grid-template-columns: 224px 1fr 310px; }
   body.sidebar-collapsed .shell { grid-template-columns: 0px 1fr 310px; }
 }
-@media (max-width: 880px) {
-  .shell { grid-template-columns: 1fr; height: auto; overflow: visible; }
-  body.sidebar-collapsed .shell { grid-template-columns: 1fr; }
-  body.sidebar-collapsed .sidebar { display: none; }
-  .sidebar, .inspector { height: auto; border: none; border-bottom: 1px solid var(--border); }
+.mobile-only { display: none; }
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.32);
+  z-index: 65;
+  display: none;
+}
+.drawer-backdrop.open { display: block; }
+
+@media (max-width: 960px) {
+  .mobile-only { display: inline-flex; }
+  .shell, body.sidebar-collapsed .shell {
+    grid-template-columns: 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: min(290px, 84vw);
+    z-index: 70;
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.12);
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    border-right: 1px solid var(--border) !important;
+  }
+  body.mobile-toc-open .sidebar { transform: translateX(0); }
+  .inspector {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(360px, 90vw);
+    z-index: 70;
+    transform: translateX(105%);
+    transition: transform 0.2s ease;
+    box-shadow: -4px 0 24px rgba(0,0,0,0.12);
+  }
+  body.mobile-insp-open .inspector { transform: translateX(0); }
+  .reader-toolbar { padding: 8px 14px; flex-wrap: wrap; gap: 8px; }
+  .article { padding: 24px 16px 84px; }
 }
 
 /* Left Sidebar (TOC) */
@@ -294,13 +332,13 @@ body.sidebar-collapsed .sidebar {
 }
 .para-en {
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: var(--reader-size);
   line-height: 1.72;
   color: #000000;
 }
 .para-zh {
   margin-top: 4px;
-  font-size: 13.5px;
+  font-size: calc(var(--reader-size) - 1.5px);
   line-height: 1.62;
   color: #000000;
 }
@@ -330,7 +368,7 @@ body.en-only .bullet-zh { display: none; }
 }
 .bullet-en {
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: var(--reader-size);
   line-height: 1.7;
   color: #000000;
 }
@@ -340,7 +378,7 @@ body.en-only .bullet-zh { display: none; }
 }
 .bullet-zh {
   margin-top: 3px;
-  font-size: 13.5px;
+  font-size: calc(var(--reader-size) - 1.5px);
   line-height: 1.6;
   color: #000000;
 }
@@ -386,11 +424,17 @@ body.en-only .bullet-zh { display: none; }
 }
 
 /* Dark-Header Print Tables (Matching PDF Tables) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 14px 0 20px;
+}
 .tb-table {
   width: 100%;
+  min-width: 480px;
   border-collapse: collapse;
-  margin: 14px 0 20px;
-  font-size: 13.5px;
+  font-size: calc(var(--reader-size) - 1.5px);
   border: 1px solid #CBD5E1;
 }
 .tb-table th, .tb-table td {
@@ -443,7 +487,7 @@ body.en-only .bullet-zh { display: none; }
   padding: 10px 0 10px 22px;
   position: relative;
   border-bottom: 1px solid var(--border);
-  font-size: 14.5px;
+  font-size: var(--reader-size);
   line-height: 1.65;
   color: var(--ink);
 }
@@ -471,7 +515,7 @@ body.en-only .bullet-zh { display: none; }
 }
 .q-stem {
   font-family: var(--serif);
-  font-size: 15.5px;
+  font-size: calc(var(--reader-size) + 0.5px);
   font-weight: 700;
   line-height: 1.55;
   margin-bottom: 14px;
@@ -487,7 +531,7 @@ body.en-only .bullet-zh { display: none; }
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   padding: 10px 13px;
-  font-size: 14px;
+  font-size: calc(var(--reader-size) - 1px);
   line-height: 1.5;
   color: var(--ink);
   cursor: pointer;
@@ -823,8 +867,14 @@ body.en-only .bullet-zh { display: none; }
         <div class="toolbar-left" id="toolbar-crumb">Module 1</div>
       </div>
       <div class="toolbar-actions">
+        <div style="display:inline-flex;align-items:center;gap:4px;margin-right:4px;">
+          <button class="btn" id="btn-font-dec" title="缩小字号">A-</button>
+          <span id="font-size-label" style="font-family:var(--mono);font-size:11.5px;min-width:32px;text-align:center;">15px</span>
+          <button class="btn" id="btn-font-inc" title="放大字号">A+</button>
+        </div>
         <button class="btn" id="btn-en-only">English Only</button>
         <button class="btn active" id="btn-bilingual">Bilingual</button>
+        <button class="btn mobile-only" id="btn-mobile-insp">词典 / 生词本 (<span id="mobile-wb-cnt">0</span>)</button>
       </div>
     </div>
     <article class="article" id="article"></article>
@@ -832,13 +882,16 @@ body.en-only .bullet-zh { display: none; }
 
   <!-- RIGHT: DICTIONARY & WORDBOOK -->
   <aside class="inspector">
-    <div class="insp-tabs">
+    <div class="insp-tabs" style="grid-template-columns: 1fr 1fr auto;">
       <button class="insp-tab active" data-tab="dict">Term Inspector</button>
       <button class="insp-tab" data-tab="wb" id="wb-tab-btn">Wordbook (0)</button>
+      <button class="icon-btn mobile-only" id="btn-close-insp" title="关闭" style="margin:6px;">✕</button>
     </div>
     <div class="insp-body" id="insp-body"></div>
   </aside>
 </div>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
 
 <div class="sel-bar" id="sel-bar"></div>
 <div class="ctx-menu" id="ctx-menu">
@@ -946,6 +999,8 @@ function speak(text) {
 
 function updateCounts() {
   document.getElementById('wb-tab-btn').textContent = `Wordbook (${wordbook.length})`;
+  const mcnt = document.getElementById('mobile-wb-cnt');
+  if (mcnt) mcnt.textContent = wordbook.length;
   const doneCount = Object.keys(verifiedChapters).filter(k => verifiedChapters[k]).length;
   document.getElementById('toc-progress').textContent = `${doneCount}/${CHAPTERS.length} verified`;
 }
@@ -988,6 +1043,7 @@ function renderTOC() {
   toc.querySelectorAll('.toc-item').forEach(b => {
     b.onclick = () => {
       currentChapterId = Number(b.dataset.cid);
+      closeMobileDrawers();
       renderTOC();
       renderChapter();
       document.getElementById('reader-col').scrollTop = 0;
@@ -1022,11 +1078,11 @@ function renderChapter() {
     html += `<section class="sec"><h2 class="sec-h2"><span class="sec-num">${sec.num}</span>${sec.title}</h2>`;
     sec.blocks.forEach(b => {
       if (b.type === 'table') {
-        html += `<table class="tb-table"><thead><tr>${b.headers.map(h => `<th>${parseTerms(h)}</th>`).join('')}</tr></thead><tbody>`;
+        html += `<div class="table-wrap"><table class="tb-table"><thead><tr>${b.headers.map(h => `<th>${parseTerms(h)}</th>`).join('')}</tr></thead><tbody>`;
         b.rows.forEach(r => {
           html += `<tr>${r.map(c => `<td>${parseTerms(c)}</td>`).join('')}</tr>`;
         });
-        html += `</tbody></table>`;
+        html += `</tbody></table></div>`;
       } else if (b.type === 'bullets') {
         html += renderBulletItems(b.items);
       } else if (b.type === 'callout') {
@@ -1102,6 +1158,7 @@ function renderChapter() {
       setActiveInspTab();
       refreshTermHighlights();
       renderInspector();
+      openMobileInspectorIfNarrow();
     };
   });
 
@@ -1236,11 +1293,15 @@ function renderInspector() {
     }
 
     body.innerHTML = `
-      <div class="wb-controls">
+      <div class="wb-controls" style="flex-wrap:wrap;">
         <button class="btn ${wbDrillActive ? 'active' : 'btn-accent'}" id="wb-drill-toggle">
           ${wbDrillActive ? 'Close EN-EN Drill' : 'Practice EN → EN'}
         </button>
-        <button class="btn" id="wb-copy">Copy Notes</button>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button class="btn" id="wb-export-md" title="下载 Markdown 笔记">导出 MD</button>
+          <button class="btn" id="wb-export-csv" title="下载 CSV (Excel / Anki 可直接打开)">导出 CSV</button>
+          <button class="btn" id="wb-copy">复制</button>
+        </div>
       </div>
       ${drillHtml}
       <div>
@@ -1267,8 +1328,36 @@ function renderInspector() {
       renderInspector();
     };
     document.getElementById('wb-copy').onclick = () => {
-      const txt = wordbook.map(w => `${w.term} (M${w.m || ''})\n- EN: ${w.en_def}\n- Usage: ${w.usage || ''}\n- ZH: ${w.zh || ''}`).join('\n\n');
-      navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert('Wordbook copied to clipboard.'));
+      const txt = wordbook.map(w => `${w.term} (M${w.m || ''})\n- EN: ${w.en_def || ''}\n- ZH: ${w.zh_def || w.zh || ''}\n- Usage: ${w.usage || ''}`).join('\n\n');
+      navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert('已复制生词本到剪贴板！'));
+    };
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    document.getElementById('wb-export-md').onclick = () => {
+      const lines = ['# IS5113 Wordbook (生词本)\n'];
+      wordbook.forEach((w, i) => {
+        lines.push(`## ${i + 1}. ${w.term}${w.phonetic ? ` /${w.phonetic}/` : ''} (Module ${w.m || ''})`);
+        if (w.zh) lines.push(`- **中文名称**: ${w.zh}`);
+        if (w.en_def) lines.push(`- **English Definition**: ${w.en_def}`);
+        if (w.zh_def) lines.push(`- **中文释义**: ${w.zh_def}`);
+        if (w.usage) lines.push(`- **Exam Usage**: ${w.usage}`);
+        lines.push('');
+      });
+      downloadFile('IS5113_Wordbook.md', lines.join('\n'), 'text/markdown;charset=utf-8');
+    };
+    document.getElementById('wb-export-csv').onclick = () => {
+      const esc = s => '"' + String(s || '').replace(/"/g, '""') + '"';
+      const rows = [['Term', 'Phonetic', 'Module', 'Chinese', 'English Definition', 'Chinese Definition', 'Exam Usage']];
+      wordbook.forEach(w => rows.push([w.term, w.phonetic || '', 'M' + (w.m || ''), w.zh || '', w.en_def || '', w.zh_def || '', w.usage || '']));
+      const csv = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+      downloadFile('IS5113_Wordbook.csv', csv, 'text/csv;charset=utf-8');
     };
 
     if (wbDrillActive && wbDrillItem) {
@@ -1339,17 +1428,54 @@ document.querySelectorAll('.insp-tab').forEach(t => {
   };
 });
 
-// Sidebar Collapse / Expand Toggle
+// Font Size Controls (13px - 22px, persisted)
+const FONT_KEY = 'is5113_font_size_v1';
+let readerFontSize = Number(localStorage.getItem(FONT_KEY)) || 15;
+function applyFontSize(sz) {
+  readerFontSize = Math.min(22, Math.max(13, sz));
+  document.documentElement.style.setProperty('--reader-size', readerFontSize + 'px');
+  document.getElementById('font-size-label').textContent = readerFontSize + 'px';
+  try { localStorage.setItem(FONT_KEY, String(readerFontSize)); } catch(e) {}
+}
+applyFontSize(readerFontSize);
+document.getElementById('btn-font-dec').onclick = () => applyFontSize(readerFontSize - 1);
+document.getElementById('btn-font-inc').onclick = () => applyFontSize(readerFontSize + 1);
+
+// Sidebar Collapse / Expand & Mobile Responsive Drawers
 const SIDEBAR_KEY = 'is5113_sidebar_collapsed_v1';
+const backdrop = document.getElementById('drawer-backdrop');
+function isNarrow() { return window.innerWidth <= 960; }
+function closeMobileDrawers() {
+  document.body.classList.remove('mobile-toc-open', 'mobile-insp-open');
+  backdrop.classList.remove('open');
+}
+function openMobileInspectorIfNarrow() {
+  if (!isNarrow()) return;
+  document.body.classList.remove('mobile-toc-open');
+  document.body.classList.add('mobile-insp-open');
+  backdrop.classList.add('open');
+}
 function toggleSidebar() {
-  document.body.classList.toggle('sidebar-collapsed');
-  try { localStorage.setItem(SIDEBAR_KEY, document.body.classList.contains('sidebar-collapsed') ? '1' : '0'); } catch(e) {}
+  if (isNarrow()) {
+    const opening = !document.body.classList.contains('mobile-toc-open');
+    closeMobileDrawers();
+    if (opening) {
+      document.body.classList.add('mobile-toc-open');
+      backdrop.classList.add('open');
+    }
+  } else {
+    document.body.classList.toggle('sidebar-collapsed');
+    try { localStorage.setItem(SIDEBAR_KEY, document.body.classList.contains('sidebar-collapsed') ? '1' : '0'); } catch(e) {}
+  }
 }
 if (localStorage.getItem(SIDEBAR_KEY) === '1') {
   document.body.classList.add('sidebar-collapsed');
 }
 document.getElementById('btn-collapse-sidebar').onclick = toggleSidebar;
 document.getElementById('btn-toggle-sidebar').onclick = toggleSidebar;
+document.getElementById('btn-mobile-insp').onclick = openMobileInspectorIfNarrow;
+document.getElementById('btn-close-insp').onclick = closeMobileDrawers;
+backdrop.onclick = closeMobileDrawers;
 
 // Global Selection + Right-Click Context Menu to add ANY word/phrase on the page to Wordbook
 const selBar = document.getElementById('sel-bar');
@@ -1389,6 +1515,7 @@ function openInInspector(phrase, contextSnippet) {
   setActiveInspTab();
   refreshTermHighlights();
   renderInspector();
+  openMobileInspectorIfNarrow();
 }
 
 function addSelectionToWordbook(phrase, contextSnippet) {

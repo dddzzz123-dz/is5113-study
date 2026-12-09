@@ -691,18 +691,61 @@ body.en-only .bullet-zh { display: none; }
 }
 .drill-input:focus { border-color: var(--accent); }
 
-/* Selection Floating Bar & Custom Right-Click Context Menu */
+/* Instant Offline Dictionary Popover & Right-Click Context Menu */
 .sel-bar {
   position: fixed;
   display: none;
-  background: var(--ink);
-  color: #fff;
-  padding: 5px 10px;
-  border-radius: 5px;
+  background: #FFFFFF;
+  color: #000000;
+  border: 1px solid #94A3B8;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  z-index: 80;
+  max-width: 310px;
+  min-width: 220px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.14);
+}
+.sel-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sel-pop-word {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: #000000;
+}
+.sel-pop-phon {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #333333;
+}
+.sel-pop-zh {
+  font-size: 12.5px;
+  color: #000000;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.sel-pop-en {
   font-size: 12px;
-  z-index: 60;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  color: #222222;
+  line-height: 1.45;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sel-pop-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
 }
 .ctx-menu {
   position: fixed;
@@ -808,9 +851,10 @@ body.en-only .bullet-zh { display: none; }
   </aside>
 </div>
 
-<div class="sel-bar" id="sel-bar">+ Add to Wordbook</div>
+<div class="sel-bar" id="sel-bar"></div>
 <div class="ctx-menu" id="ctx-menu">
   <div class="ctx-header" id="ctx-word"></div>
+  <button class="ctx-item primary" id="ctx-lookup"><span>查看释义 (Show Definition)</span></button>
   <button class="ctx-item primary" id="ctx-add"><span>+ 加入生词本 (Add to Wordbook)</span></button>
   <button class="ctx-item" id="ctx-speak"><span>朗读发音 (Listen)</span></button>
   <button class="ctx-item" id="ctx-copy"><span>复制文本 (Copy)</span></button>
@@ -819,6 +863,7 @@ body.en-only .bullet-zh { display: none; }
 <script>
 const GLOSSARY = __GLOSSARY_JSON__;
 const CHAPTERS = __CHAPTERS_JSON__;
+const OFFLINE_DICT = __OFFLINE_DICT_JSON__;
 
 const WB_KEY = 'is5113_reader_wordbook_v2';
 const DONE_KEY = 'is5113_reader_verified_v2';
@@ -840,7 +885,40 @@ function saveState() {
 let currentChapterId = 8; // Default open or M1? Let's start at Module 1, user can jump to M8/M9 in 1 click.
 currentChapterId = 1;
 let currentTerm = null;
+let currentInspEntry = null; // supports both GLOSSARY terms and OFFLINE_DICT words
 let inspTab = 'dict';
+
+// Unified Offline Lookup: GLOSSARY (85 flagship terms) -> OFFLINE_DICT (3,086+ words + stemming)
+function lookupOffline(rawPhrase) {
+  if (!rawPhrase) return null;
+  const clean = rawPhrase.trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
+  if (!clean) return null;
+  // 1. Check flagship GLOSSARY
+  const gKey = Object.keys(GLOSSARY).find(k => k.toLowerCase() === clean.toLowerCase());
+  if (gKey) {
+    const g = GLOSSARY[gKey];
+    return { term: gKey, phonetic: '', en_def: g.en_def, zh_def: g.zh_def || '', usage: g.usage || '', zh: g.zh || '', m: g.m, source: 'glossary' };
+  }
+  // 2. Check OFFLINE_DICT (exact + morphological fallback)
+  const low = clean.toLowerCase();
+  const candidates = [low];
+  if (low.endsWith('ies') && low.length > 4) candidates.push(low.slice(0, -3) + 'y');
+  if (low.endsWith('ied') && low.length > 4) candidates.push(low.slice(0, -3) + 'y');
+  for (const suf of ['s', 'es', 'ed', 'ing', 'ly', 'er', 'est']) {
+    if (low.endsWith(suf) && low.length - suf.length >= 3) {
+      const base = low.slice(0, -suf.length);
+      candidates.push(base);
+      if (['ed', 'ing', 'er', 'est'].includes(suf)) candidates.push(base + 'e');
+    }
+  }
+  for (const c of candidates) {
+    if (OFFLINE_DICT[c]) {
+      const d = OFFLINE_DICT[c];
+      return { term: clean, phonetic: d.p || '', en_def: d.e || '', zh_def: d.z || '', usage: '', zh: '', m: currentChapterId, source: 'dict' };
+    }
+  }
+  return null;
+}
 let quizState = {}; // { chapterId: { qIdx: chosenIdx } }
 let wbDrillActive = false;
 let wbDrillItem = null;
@@ -1030,6 +1108,7 @@ function renderChapter() {
   art.querySelectorAll('.term').forEach(el => {
     el.onclick = () => {
       currentTerm = el.dataset.term;
+      currentInspEntry = lookupOffline(currentTerm);
       inspTab = 'dict';
       setActiveInspTab();
       refreshTermHighlights();
@@ -1072,25 +1151,26 @@ function setActiveInspTab() {
 function renderInspector() {
   const body = document.getElementById('insp-body');
   if (inspTab === 'dict') {
-    if (!currentTerm || !GLOSSARY[currentTerm]) {
+    const entry = currentInspEntry || (currentTerm ? lookupOffline(currentTerm) : null);
+    if (!entry) {
       body.innerHTML = `
         <div class="dict-empty">
-          <p style="font-weight:600;color:var(--ink);margin-bottom:8px;">English-First Term Inspector</p>
-          <p>Click any dotted-underlined concept in the textbook to read its <strong>English-to-English definition</strong> and see how to deploy it in an exam sentence.</p>
-          <p style="margin-top:10px;">Save unfamiliar terms to your <strong>Wordbook</strong>, then practice recalling them from English definitions.</p>
+          <p style="font-weight:700;color:#000;margin-bottom:8px;">Offline Bilingual Dictionary (3,000+ Words)</p>
+          <p>点击正文虚线术语，或<strong>双击 / 划选网页中任意英文单词</strong>，即可立刻查看离线英英 + 中文释义。</p>
+          <p style="margin-top:10px;">右键点击选中单词可直接<strong>查看释义</strong>或<strong>加入生词本</strong>（自动带入中英文释义，无需手动查词）。</p>
         </div>
       `;
       return;
     }
-    const g = GLOSSARY[currentTerm];
-    const saved = isSaved(currentTerm);
+    const saved = isSaved(entry.term);
     const inspEnOnly = document.querySelector('.inspector').classList.contains('insp-en-only');
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div>
-          <div class="dict-term">${currentTerm}</div>
-          <div class="dict-zh-title">${g.zh}</div>
-          <div class="dict-meta">Module ${g.m}</div>
+          <div class="dict-term">${entry.term}</div>
+          ${entry.phonetic ? `<div class="dict-meta">/${entry.phonetic}/</div>` : ''}
+          ${entry.zh ? `<div class="dict-zh-title">${entry.zh}</div>` : ''}
+          <div class="dict-meta">${entry.source === 'glossary' ? `Module ${entry.m} · Core Concept` : `Offline Dictionary · M${entry.m || currentChapterId}`}</div>
         </div>
         <button class="btn ${inspEnOnly ? '' : 'active'}" id="dict-lang-btn" style="flex-shrink:0;">
           ${inspEnOnly ? 'EN' : '双语'}
@@ -1107,20 +1187,36 @@ function renderInspector() {
       </div>
       <div class="dict-section">
         <div class="dict-label">Definition · 释义</div>
-        <div class="dict-en">${g.en_def}</div>
-        ${g.zh_def ? `<div class="dict-zh-def">${g.zh_def}</div>` : ''}
+        ${entry.en_def ? `<div class="dict-en">${entry.en_def}</div>` : ''}
+        ${entry.zh_def ? `<div class="dict-zh-def">${entry.zh_def}</div>` : ''}
       </div>
+      ${entry.usage ? `
       <div class="dict-section">
         <div class="dict-label">Exam Usage Example · 考场例句</div>
-        <div class="dict-usage">${g.usage}</div>
-      </div>
+        <div class="dict-usage">${entry.usage}</div>
+      </div>` : ''}
     `;
     document.getElementById('dict-lang-btn').onclick = () => {
       document.querySelector('.inspector').classList.toggle('insp-en-only');
       renderInspector();
     };
-    document.getElementById('dict-save-btn').onclick = () => toggleWordbook(currentTerm);
-    document.getElementById('dict-speak-btn').onclick = () => speak(currentTerm);
+    document.getElementById('dict-save-btn').onclick = () => {
+      if (isSaved(entry.term)) {
+        toggleWordbook(entry.term);
+      } else {
+        toggleWordbook(entry.term, {
+          term: entry.term,
+          phonetic: entry.phonetic || '',
+          en_def: entry.en_def || '',
+          zh_def: entry.zh_def || '',
+          usage: entry.usage || '',
+          zh: entry.zh || '',
+          m: entry.m || currentChapterId,
+          custom: false
+        });
+      }
+    };
+    document.getElementById('dict-speak-btn').onclick = () => speak(entry.term);
   } else {
     // Wordbook view
     if (!wordbook.length) {
@@ -1210,8 +1306,10 @@ function renderInspector() {
 
     body.querySelectorAll('.wb-word').forEach(el => {
       el.onclick = () => {
-        if (GLOSSARY[el.dataset.w]) {
-          currentTerm = el.dataset.w;
+        const hit = lookupOffline(el.dataset.w);
+        if (hit) {
+          currentTerm = hit.term;
+          currentInspEntry = hit;
           inspTab = 'dict';
           setActiveInspTab();
           refreshTermHighlights();
@@ -1280,12 +1378,48 @@ function getSelectedTextWithContext() {
   return { txt, ctx, range: s.getRangeAt(0) };
 }
 
+function openInInspector(phrase, contextSnippet) {
+  const hit = lookupOffline(phrase);
+  if (hit) {
+    currentTerm = hit.term;
+    currentInspEntry = hit;
+  } else {
+    currentTerm = phrase;
+    currentInspEntry = {
+      term: phrase,
+      phonetic: '',
+      en_def: contextSnippet ? `Context: "${contextSnippet}"` : 'Phrase from Module ' + currentChapterId,
+      zh_def: '（离线词典未收录该短语，可加入生词本后补充笔记）',
+      usage: '',
+      zh: '',
+      m: currentChapterId,
+      source: 'custom'
+    };
+  }
+  inspTab = 'dict';
+  setActiveInspTab();
+  refreshTermHighlights();
+  renderInspector();
+}
+
 function addSelectionToWordbook(phrase, contextSnippet) {
-  const matchKey = Object.keys(GLOSSARY).find(k => k.toLowerCase() === phrase.toLowerCase());
-  if (matchKey) {
-    if (!isSaved(matchKey)) toggleWordbook(matchKey);
-    currentTerm = matchKey;
-    inspTab = 'dict';
+  const hit = lookupOffline(phrase);
+  if (hit) {
+    if (!isSaved(hit.term)) {
+      toggleWordbook(hit.term, {
+        term: hit.term,
+        phonetic: hit.phonetic || '',
+        en_def: hit.en_def || '',
+        zh_def: hit.zh_def || '',
+        usage: hit.usage || '',
+        zh: hit.zh || '',
+        m: hit.m || currentChapterId,
+        custom: false
+      });
+    }
+    currentTerm = hit.term;
+    currentInspEntry = hit;
+    inspTab = 'wb';
     setActiveInspTab();
     renderInspector();
   } else {
@@ -1306,17 +1440,67 @@ function addSelectionToWordbook(phrase, contextSnippet) {
   }
 }
 
+function showSelectionPopover(info) {
+  const hit = lookupOffline(info.txt);
+  const rect = info.range.getBoundingClientRect();
+  pendingSelection = info.txt;
+  pendingContext = info.ctx;
+  const saved = isSaved(hit ? hit.term : info.txt);
+
+  if (hit) {
+    selBar.innerHTML = `
+      <div class="sel-pop-head">
+        <span class="sel-pop-word">${hit.term}</span>
+        ${hit.phonetic ? `<span class="sel-pop-phon">/${hit.phonetic}/</span>` : ''}
+      </div>
+      ${hit.zh_def ? `<div class="sel-pop-zh">${hit.zh_def}</div>` : (hit.zh ? `<div class="sel-pop-zh">${hit.zh}</div>` : '')}
+      ${hit.en_def ? `<div class="sel-pop-en">${hit.en_def}</div>` : ''}
+      <div class="sel-pop-actions">
+        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="pop-add">${saved ? '已在生词本' : '+ 加入生词本'}</button>
+        <button class="btn" id="pop-insp">右侧详看</button>
+        <button class="btn" id="pop-speak">发音</button>
+      </div>
+    `;
+  } else {
+    selBar.innerHTML = `
+      <div class="sel-pop-head"><span class="sel-pop-word">${info.txt}</span></div>
+      <div class="sel-pop-actions" style="border-top:none;padding-top:2px;">
+        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="pop-add">${saved ? '已在生词本' : '+ 加入生词本'}</button>
+        <button class="btn" id="pop-speak">发音</button>
+      </div>
+    `;
+  }
+
+  selBar.style.display = 'block';
+  const popW = selBar.offsetWidth || 260;
+  const popH = selBar.offsetHeight || 110;
+  const left = Math.min(window.innerWidth - popW - 12, Math.max(12, rect.left + rect.width / 2 - popW / 2));
+  const top = rect.top - popH - 10 > 12 ? rect.top - popH - 10 : Math.min(window.innerHeight - popH - 12, rect.bottom + 10);
+  selBar.style.left = left + 'px';
+  selBar.style.top = top + 'px';
+
+  document.getElementById('pop-add').onclick = () => {
+    selBar.style.display = 'none';
+    addSelectionToWordbook(pendingSelection, pendingContext);
+    window.getSelection().removeAllRanges();
+  };
+  const inspBtn = document.getElementById('pop-insp');
+  if (inspBtn) {
+    inspBtn.onclick = () => {
+      selBar.style.display = 'none';
+      openInInspector(pendingSelection, pendingContext);
+      window.getSelection().removeAllRanges();
+    };
+  }
+  document.getElementById('pop-speak').onclick = () => speak(pendingSelection);
+}
+
 document.addEventListener('mouseup', (e) => {
   if (e.target.closest('#sel-bar') || e.target.closest('#ctx-menu') || e.target.tagName === 'INPUT') return;
   ctxMenu.style.display = 'none';
   const info = getSelectedTextWithContext();
   if (info) {
-    const rect = info.range.getBoundingClientRect();
-    pendingSelection = info.txt;
-    pendingContext = info.ctx;
-    selBar.style.left = Math.min(window.innerWidth - 150, Math.max(12, rect.left + rect.width / 2 - 65)) + 'px';
-    selBar.style.top = Math.max(12, rect.top - 34) + 'px';
-    selBar.style.display = 'block';
+    showSelectionPopover(info);
   } else {
     selBar.style.display = 'none';
   }
@@ -1330,12 +1514,15 @@ document.addEventListener('contextmenu', (e) => {
     selBar.style.display = 'none';
     pendingSelection = info ? info.txt : termEl.dataset.term;
     pendingContext = info ? info.ctx : '';
-    document.getElementById('ctx-word').textContent = pendingSelection;
-    document.getElementById('ctx-add').innerHTML = isSaved(pendingSelection)
+    const hit = lookupOffline(pendingSelection);
+    document.getElementById('ctx-word').textContent = hit && hit.zh_def
+      ? `${pendingSelection} · ${hit.zh_def.slice(0, 18)}`
+      : pendingSelection;
+    document.getElementById('ctx-add').innerHTML = isSaved(hit ? hit.term : pendingSelection)
       ? '<span>已在生词本中 (View in Wordbook)</span>'
-      : '<span>+ 加入生词本 (Add to Wordbook)</span>';
+      : '<span>+ 加入生词本 (自动带释义)</span>';
     const x = Math.min(window.innerWidth - 230, e.clientX);
-    const y = Math.min(window.innerHeight - 140, e.clientY);
+    const y = Math.min(window.innerHeight - 170, e.clientY);
     ctxMenu.style.left = x + 'px';
     ctxMenu.style.top = y + 'px';
     ctxMenu.style.display = 'block';
@@ -1349,10 +1536,10 @@ document.addEventListener('mousedown', (e) => {
   if (!e.target.closest('#sel-bar')) selBar.style.display = 'none';
 });
 
-selBar.onclick = () => {
-  selBar.style.display = 'none';
+document.getElementById('ctx-lookup').onclick = () => {
+  ctxMenu.style.display = 'none';
   if (!pendingSelection) return;
-  addSelectionToWordbook(pendingSelection, pendingContext);
+  openInInspector(pendingSelection, pendingContext);
   window.getSelection().removeAllRanges();
 };
 document.getElementById('ctx-add').onclick = () => {
@@ -1386,10 +1573,13 @@ def main():
         k: {**v, "zh_def": ZH_DEFS.get(k, "")}
         for k, v in GLOSSARY.items()
     }
+    dict_path = out_dir / "offline_dict.json"
+    offline_dict_json = dict_path.read_text(encoding="utf-8") if dict_path.exists() else "{}"
     html = (
         HTML_TEMPLATE
         .replace("__GLOSSARY_JSON__", json.dumps(merged_glossary, ensure_ascii=False))
         .replace("__CHAPTERS_JSON__", json.dumps(CHAPTERS, ensure_ascii=False))
+        .replace("__OFFLINE_DICT_JSON__", offline_dict_json)
     )
     out_path = out_dir / "index.html"
     out_path.write_text(html, encoding="utf-8")

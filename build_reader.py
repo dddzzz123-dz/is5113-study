@@ -920,12 +920,17 @@ const OFFLINE_DICT = __OFFLINE_DICT_JSON__;
 
 const WB_KEY = 'is5113_reader_wordbook_v2';
 const DONE_KEY = 'is5113_reader_verified_v2';
+const CHAPTER_KEY = 'is5113_last_chapter_v1';
+const SCROLL_KEY = 'is5113_scroll_pos_v1';
+const LANG_KEY = 'is5113_lang_mode_v1';
 
 // Wordbook stores array of { term, en_def, usage, zh, m, custom? }
 let wordbook = [];
 let verifiedChapters = {};
+let scrollPositions = {};
 try { wordbook = JSON.parse(localStorage.getItem(WB_KEY) || '[]'); } catch(e) { wordbook = []; }
 try { verifiedChapters = JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); } catch(e) { verifiedChapters = {}; }
+try { scrollPositions = JSON.parse(localStorage.getItem(SCROLL_KEY) || '{}'); } catch(e) { scrollPositions = {}; }
 
 function saveState() {
   try {
@@ -935,8 +940,32 @@ function saveState() {
   updateCounts();
 }
 
-let currentChapterId = 8; // Default open or M1? Let's start at Module 1, user can jump to M8/M9 in 1 click.
-currentChapterId = 1;
+function getInitialChapterId() {
+  const hashMatch = (window.location.hash || '').match(/^#m(\d+)$/i);
+  if (hashMatch) {
+    const id = Number(hashMatch[1]);
+    if (CHAPTERS.some(c => c.id === id)) return id;
+  }
+  try {
+    const saved = Number(localStorage.getItem(CHAPTER_KEY));
+    if (CHAPTERS.some(c => c.id === saved)) return saved;
+  } catch(e) {}
+  return 1;
+}
+
+function setChapter(id, restoreScroll) {
+  currentChapterId = id;
+  try {
+    localStorage.setItem(CHAPTER_KEY, String(id));
+    if (history.replaceState) history.replaceState(null, '', '#m' + id);
+  } catch(e) {}
+  renderTOC();
+  renderChapter();
+  const col = document.getElementById('reader-col');
+  col.scrollTop = restoreScroll && scrollPositions[id] ? scrollPositions[id] : 0;
+}
+
+let currentChapterId = getInitialChapterId();
 let currentTerm = null;
 let currentInspEntry = null; // supports both GLOSSARY terms and OFFLINE_DICT words
 let inspTab = 'dict';
@@ -1053,11 +1082,8 @@ function renderTOC() {
     `).join('');
   toc.querySelectorAll('.toc-item').forEach(b => {
     b.onclick = () => {
-      currentChapterId = Number(b.dataset.cid);
       closeMobileDrawers();
-      renderTOC();
-      renderChapter();
-      document.getElementById('reader-col').scrollTop = 0;
+      setChapter(Number(b.dataset.cid), false);
     };
   });
 }
@@ -1194,9 +1220,9 @@ function renderChapter() {
   });
 
   const prev = document.getElementById('prev-ch');
-  if (prev) prev.onclick = () => { currentChapterId--; renderTOC(); renderChapter(); document.getElementById('reader-col').scrollTop = 0; };
+  if (prev) prev.onclick = () => setChapter(currentChapterId - 1, false);
   const next = document.getElementById('next-ch');
-  if (next) next.onclick = () => { currentChapterId++; renderTOC(); renderChapter(); document.getElementById('reader-col').scrollTop = 0; };
+  if (next) next.onclick = () => setChapter(currentChapterId + 1, false);
 }
 
 function setActiveInspTab() {
@@ -1418,17 +1444,28 @@ function renderInspector() {
   }
 }
 
-// Language toggle
-document.getElementById('btn-en-only').onclick = () => {
-  document.body.classList.add('en-only');
-  document.getElementById('btn-en-only').classList.add('active');
-  document.getElementById('btn-bilingual').classList.remove('active');
-};
-document.getElementById('btn-bilingual').onclick = () => {
-  document.body.classList.remove('en-only');
-  document.getElementById('btn-bilingual').classList.add('active');
-  document.getElementById('btn-en-only').classList.remove('active');
-};
+// Language toggle (persisted)
+function applyLangMode(mode) {
+  const enOnly = mode === 'en';
+  document.body.classList.toggle('en-only', enOnly);
+  document.getElementById('btn-en-only').classList.toggle('active', enOnly);
+  document.getElementById('btn-bilingual').classList.toggle('active', !enOnly);
+  try { localStorage.setItem(LANG_KEY, mode); } catch(e) {}
+}
+applyLangMode(localStorage.getItem(LANG_KEY) || 'bi');
+document.getElementById('btn-en-only').onclick = () => applyLangMode('en');
+document.getElementById('btn-bilingual').onclick = () => applyLangMode('bi');
+
+// Save scroll position per chapter (throttled)
+let scrollTimer = null;
+document.getElementById('reader-col').addEventListener('scroll', () => {
+  if (scrollTimer) return;
+  scrollTimer = setTimeout(() => {
+    scrollTimer = null;
+    scrollPositions[currentChapterId] = document.getElementById('reader-col').scrollTop;
+    try { localStorage.setItem(SCROLL_KEY, JSON.stringify(scrollPositions)); } catch(e) {}
+  }, 250);
+});
 
 // Inspector tabs
 document.querySelectorAll('.insp-tab').forEach(t => {
@@ -1684,10 +1721,9 @@ document.getElementById('ctx-copy').onclick = () => {
   if (pendingSelection && navigator.clipboard) navigator.clipboard.writeText(pendingSelection);
 };
 
-// Init
+// Init (restore last chapter & scroll position from localStorage)
 updateCounts();
-renderTOC();
-renderChapter();
+setChapter(currentChapterId, true);
 renderInspector();
 </script>
 </body>

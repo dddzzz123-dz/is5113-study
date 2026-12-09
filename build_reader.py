@@ -843,7 +843,77 @@ body.en-only .bullet-zh { display: none; }
   color: var(--ink);
   outline: none;
 }
-.wb-note-input:focus { border-color: var(--accent); }
+/* Notes Tab */
+.note-composer {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+.note-quote {
+  font-size: 12.5px;
+  color: #000000;
+  background: #F8FAFC;
+  border-left: 3px solid var(--accent);
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  line-height: 1.5;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+.note-textarea {
+  width: 100%;
+  min-height: 68px;
+  resize: vertical;
+  padding: 8px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: #000000;
+  background: var(--bg);
+  outline: none;
+  line-height: 1.55;
+}
+.note-textarea:focus { border-color: var(--accent); }
+.note-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.note-card {
+  border-bottom: 1px solid var(--border);
+  padding: 11px 0;
+}
+.note-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #222222;
+  margin-bottom: 5px;
+}
+.note-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg);
+  color: #000000;
+}
+.note-body {
+  font-size: 13.5px;
+  color: #000000;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
 </style>
 </head>
 <body>
@@ -891,11 +961,12 @@ body.en-only .bullet-zh { display: none; }
     <article class="article" id="article"></article>
   </main>
 
-  <!-- RIGHT: DICTIONARY & WORDBOOK -->
+  <!-- RIGHT: DICTIONARY, WORDBOOK & NOTES -->
   <aside class="inspector">
-    <div class="insp-tabs" style="grid-template-columns: 1fr 1fr auto;">
-      <button class="insp-tab active" data-tab="dict">Term Inspector</button>
-      <button class="insp-tab" data-tab="wb" id="wb-tab-btn">Wordbook (0)</button>
+    <div class="insp-tabs" style="grid-template-columns: 1fr 1fr 1fr auto;">
+      <button class="insp-tab active" data-tab="dict">词典</button>
+      <button class="insp-tab" data-tab="wb" id="wb-tab-btn">生词 (0)</button>
+      <button class="insp-tab" data-tab="notes" id="notes-tab-btn">笔记 (0)</button>
       <button class="icon-btn mobile-only" id="btn-close-insp" title="关闭" style="margin:6px;">✕</button>
     </div>
     <div class="insp-body" id="insp-body"></div>
@@ -909,6 +980,7 @@ body.en-only .bullet-zh { display: none; }
   <div class="ctx-header" id="ctx-word"></div>
   <button class="ctx-item primary" id="ctx-lookup"><span>查看释义 (Show Definition)</span></button>
   <button class="ctx-item primary" id="ctx-add"><span>+ 加入生词本 (Add to Wordbook)</span></button>
+  <button class="ctx-item primary" id="ctx-note"><span>+ 添加笔记 (Add Note)</span></button>
   <button class="ctx-item" id="ctx-speak"><span>朗读发音 (Listen)</span></button>
   <button class="ctx-item" id="ctx-copy"><span>复制文本 (Copy)</span></button>
 </div>
@@ -919,26 +991,35 @@ const CHAPTERS = __CHAPTERS_JSON__;
 const OFFLINE_DICT = __OFFLINE_DICT_JSON__;
 
 const WB_KEY = 'is5113_reader_wordbook_v2';
+const NOTES_KEY = 'is5113_reader_notes_v1';
 const DONE_KEY = 'is5113_reader_verified_v2';
 const CHAPTER_KEY = 'is5113_last_chapter_v1';
 const SCROLL_KEY = 'is5113_scroll_pos_v1';
 const LANG_KEY = 'is5113_lang_mode_v1';
 
-// Wordbook stores array of { term, en_def, usage, zh, m, custom? }
+// Wordbook & Notes state
 let wordbook = [];
+let notes = [];
 let verifiedChapters = {};
 let scrollPositions = {};
 try { wordbook = JSON.parse(localStorage.getItem(WB_KEY) || '[]'); } catch(e) { wordbook = []; }
+try { notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); } catch(e) { notes = []; }
 try { verifiedChapters = JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); } catch(e) { verifiedChapters = {}; }
 try { scrollPositions = JSON.parse(localStorage.getItem(SCROLL_KEY) || '{}'); } catch(e) { scrollPositions = {}; }
 
 function saveState() {
   try {
     localStorage.setItem(WB_KEY, JSON.stringify(wordbook));
+    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
     localStorage.setItem(DONE_KEY, JSON.stringify(verifiedChapters));
   } catch(e) {}
   updateCounts();
 }
+
+let noteFilter = 'all';
+let pendingNoteQuote = '';
+let editingNoteId = null;
+const NOTE_CATS = ['考点摘录', '案例思路', '疑问待查', '背诵口诀'];
 
 function getInitialChapterId() {
   const hashMatch = (window.location.hash || '').match(/^#m(\d+)$/i);
@@ -1038,9 +1119,11 @@ function speak(text) {
 }
 
 function updateCounts() {
-  document.getElementById('wb-tab-btn').textContent = `Wordbook (${wordbook.length})`;
+  document.getElementById('wb-tab-btn').textContent = `生词 (${wordbook.length})`;
+  const ntab = document.getElementById('notes-tab-btn');
+  if (ntab) ntab.textContent = `笔记 (${notes.length})`;
   const mcnt = document.getElementById('mobile-wb-cnt');
-  if (mcnt) mcnt.textContent = wordbook.length;
+  if (mcnt) mcnt.textContent = wordbook.length + notes.length;
   const doneCount = Object.keys(verifiedChapters).filter(k => verifiedChapters[k]).length;
   document.getElementById('toc-progress').textContent = `${doneCount}/${CHAPTERS.length} verified`;
 }
@@ -1231,8 +1314,157 @@ function setActiveInspTab() {
   });
 }
 
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function openNoteComposer(quoteText) {
+  pendingNoteQuote = (quoteText || '').trim();
+  editingNoteId = null;
+  inspTab = 'notes';
+  setActiveInspTab();
+  renderInspector();
+  openMobileInspectorIfNarrow();
+  setTimeout(() => {
+    const ta = document.getElementById('note-input');
+    if (ta) ta.focus();
+  }, 30);
+}
+
+function renderNotesTab(body) {
+  const filtered = notes.filter(n => noteFilter === 'all' || n.cat === noteFilter);
+  const editing = editingNoteId ? notes.find(n => n.id === editingNoteId) : null;
+  const activeQuote = editing ? (editing.quote || '') : pendingNoteQuote;
+  const activeText = editing ? (editing.text || '') : '';
+  const activeCat = editing ? (editing.cat || NOTE_CATS[0]) : NOTE_CATS[0];
+
+  body.innerHTML = `
+    <div class="wb-controls" style="flex-wrap:wrap;">
+      <span style="font-size:12.5px;font-weight:700;">共 ${notes.length} 条笔记</span>
+      <div style="display:flex;gap:5px;">
+        <button class="btn" id="notes-export-md">导出 MD</button>
+        <button class="btn" id="notes-copy">复制全部</button>
+      </div>
+    </div>
+
+    <div class="note-composer">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+        <span style="font-size:12px;font-weight:700;">${editing ? '编辑笔记' : `新建笔记 · Module ${currentChapterId}`}</span>
+        <select id="note-cat-sel" class="btn" style="padding:3px 8px;font-size:12px;">
+          ${NOTE_CATS.map(c => `<option value="${c}" ${c === activeCat ? 'selected' : ''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      ${activeQuote ? `
+        <div class="note-quote">
+          <span>“${activeQuote}”</span>
+          <button class="wb-rm" id="note-clear-quote" title="移除摘录">✕</button>
+        </div>
+      ` : ''}
+      <textarea id="note-input" class="note-textarea" placeholder="写下你的理解、答题思路或记忆口诀 (Ctrl+Enter 快速保存)...">${activeText}</textarea>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px;">
+        ${editing ? `<button class="btn" id="note-cancel-edit">取消</button>` : ''}
+        <button class="btn btn-accent" id="note-save-btn">${editing ? '更新笔记' : '保存笔记'}</button>
+      </div>
+    </div>
+
+    <div class="note-cat-row">
+      <button class="btn ${noteFilter === 'all' ? 'active' : ''}" data-nf="all">全部</button>
+      ${NOTE_CATS.map(c => `<button class="btn ${noteFilter === c ? 'active' : ''}" data-nf="${c}">${c}</button>`).join('')}
+    </div>
+
+    <div>
+      ${filtered.length ? filtered.map(n => `
+        <div class="note-card">
+          <div class="note-meta">
+            <div>
+              <span class="note-tag">${n.cat}</span>
+              <span style="margin-left:6px;font-family:var(--mono);">M${n.m}</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="wb-rm" data-nedit="${n.id}">编辑</button>
+              <button class="wb-rm" data-ndel="${n.id}">删除</button>
+            </div>
+          </div>
+          ${n.quote ? `<div class="note-quote" style="margin-bottom:6px;"><span>“${n.quote}”</span></div>` : ''}
+          ${n.text ? `<div class="note-body">${n.text.replace(/</g, '&lt;')}</div>` : ''}
+        </div>
+      `).join('') : `<div class="dict-empty">暂无笔记。选中网页中任意句子，右键点击「+ 添加笔记」即可带原文摘录记笔记。</div>`}
+    </div>
+  `;
+
+  const clearQ = document.getElementById('note-clear-quote');
+  if (clearQ) clearQ.onclick = () => { pendingNoteQuote = ''; if (editing) editing.quote = ''; renderInspector(); };
+
+  const saveFn = () => {
+    const text = document.getElementById('note-input').value.trim();
+    const cat = document.getElementById('note-cat-sel').value;
+    if (!text && !activeQuote) return;
+    if (editing) {
+      editing.text = text;
+      editing.cat = cat;
+      editingNoteId = null;
+    } else {
+      notes.unshift({
+        id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        m: currentChapterId,
+        cat,
+        quote: pendingNoteQuote,
+        text,
+        createdAt: new Date().toISOString()
+      });
+      pendingNoteQuote = '';
+    }
+    saveState();
+    renderInspector();
+  };
+  document.getElementById('note-save-btn').onclick = saveFn;
+  document.getElementById('note-input').onkeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') saveFn();
+  };
+  const cancelEdit = document.getElementById('note-cancel-edit');
+  if (cancelEdit) cancelEdit.onclick = () => { editingNoteId = null; renderInspector(); };
+
+  body.querySelectorAll('[data-nf]').forEach(b => {
+    b.onclick = () => { noteFilter = b.dataset.nf; renderInspector(); };
+  });
+  body.querySelectorAll('[data-nedit]').forEach(b => {
+    b.onclick = () => { editingNoteId = b.dataset.nedit; renderInspector(); };
+  });
+  body.querySelectorAll('[data-ndel]').forEach(b => {
+    b.onclick = () => {
+      notes = notes.filter(x => x.id !== b.dataset.ndel);
+      if (editingNoteId === b.dataset.ndel) editingNoteId = null;
+      saveState(); renderInspector();
+    };
+  });
+
+  document.getElementById('notes-copy').onclick = () => {
+    const txt = notes.map((n, i) => `${i + 1}. [${n.cat} · M${n.m}]${n.quote ? `\n> ${n.quote}` : ''}${n.text ? `\n${n.text}` : ''}`).join('\n\n');
+    navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert('已复制全部笔记到剪贴板！'));
+  };
+  document.getElementById('notes-export-md').onclick = () => {
+    const lines = ['# IS5113 学习笔记\n'];
+    notes.forEach((n, i) => {
+      lines.push(`## ${i + 1}. [${n.cat}] Module ${n.m}`);
+      if (n.quote) lines.push(`> ${n.quote}\n`);
+      if (n.text) lines.push(n.text + '\n');
+    });
+    downloadFile('IS5113_Notes.md', lines.join('\n'), 'text/markdown;charset=utf-8');
+  };
+}
+
 function renderInspector() {
   const body = document.getElementById('insp-body');
+  if (inspTab === 'notes') {
+    renderNotesTab(body);
+    return;
+  }
   if (inspTab === 'dict') {
     const entry = currentInspEntry || (currentTerm ? lookupOffline(currentTerm) : null);
     if (!entry) {
@@ -1368,15 +1600,6 @@ function renderInspector() {
       const txt = wordbook.map(w => `${w.term} (M${w.m || ''})\n- EN: ${w.en_def || ''}\n- ZH: ${w.zh_def || w.zh || ''}\n- Usage: ${w.usage || ''}`).join('\n\n');
       navigator.clipboard && navigator.clipboard.writeText(txt).then(() => alert('已复制生词本到剪贴板！'));
     };
-    function downloadFile(filename, content, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
     document.getElementById('wb-export-md').onclick = () => {
       const lines = ['# IS5113 Wordbook (生词本)\n'];
       wordbook.forEach((w, i) => {
@@ -1535,7 +1758,7 @@ function getSelectedTextWithContext() {
   const s = window.getSelection ? window.getSelection() : null;
   if (!s || s.isCollapsed) return null;
   const txt = s.toString().trim();
-  if (txt.length < 2 || txt.length > 80) return null;
+  if (txt.length < 2 || txt.length > 600) return null;
   const node = s.anchorNode;
   const ctx = node && node.textContent ? node.textContent.trim().slice(0, 140) : '';
   return { txt, ctx, range: s.getRangeAt(0) };
@@ -1620,16 +1843,18 @@ function showSelectionPopover(info) {
       ${hit.zh_def ? `<div class="sel-pop-zh">${hit.zh_def}</div>` : (hit.zh ? `<div class="sel-pop-zh">${hit.zh}</div>` : '')}
       ${hit.en_def ? `<div class="sel-pop-en">${hit.en_def}</div>` : ''}
       <div class="sel-pop-actions">
-        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="pop-add">${saved ? '已在生词本' : '+ 加入生词本'}</button>
-        <button class="btn" id="pop-insp">右侧详看</button>
+        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="pop-add">${saved ? '已在生词本' : '+ 生词本'}</button>
+        <button class="btn" id="pop-note">+ 记笔记</button>
+        <button class="btn" id="pop-insp">详看</button>
         <button class="btn" id="pop-speak">发音</button>
       </div>
     `;
   } else {
     selBar.innerHTML = `
-      <div class="sel-pop-head"><span class="sel-pop-word">${info.txt}</span></div>
+      <div class="sel-pop-head"><span class="sel-pop-word" style="font-size:13px;">${info.txt.slice(0, 46)}${info.txt.length > 46 ? '…' : ''}</span></div>
       <div class="sel-pop-actions" style="border-top:none;padding-top:2px;">
-        <button class="btn ${saved ? 'active' : 'btn-accent'}" id="pop-add">${saved ? '已在生词本' : '+ 加入生词本'}</button>
+        <button class="btn btn-accent" id="pop-note">+ 记笔记</button>
+        <button class="btn ${saved ? 'active' : ''}" id="pop-add">${saved ? '已在生词本' : '+ 生词本'}</button>
         <button class="btn" id="pop-speak">发音</button>
       </div>
     `;
@@ -1648,6 +1873,11 @@ function showSelectionPopover(info) {
     addSelectionToWordbook(pendingSelection, pendingContext);
     window.getSelection().removeAllRanges();
   };
+  document.getElementById('pop-note').onclick = () => {
+    selBar.style.display = 'none';
+    openNoteComposer(pendingSelection);
+    window.getSelection().removeAllRanges();
+  };
   const inspBtn = document.getElementById('pop-insp');
   if (inspBtn) {
     inspBtn.onclick = () => {
@@ -1660,7 +1890,7 @@ function showSelectionPopover(info) {
 }
 
 document.addEventListener('mouseup', (e) => {
-  if (e.target.closest('#sel-bar') || e.target.closest('#ctx-menu') || e.target.tagName === 'INPUT') return;
+  if (e.target.closest('#sel-bar') || e.target.closest('#ctx-menu') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   ctxMenu.style.display = 'none';
   const info = getSelectedTextWithContext();
   if (info) {
@@ -1710,6 +1940,12 @@ document.getElementById('ctx-add').onclick = () => {
   ctxMenu.style.display = 'none';
   if (!pendingSelection) return;
   addSelectionToWordbook(pendingSelection, pendingContext);
+  window.getSelection().removeAllRanges();
+};
+document.getElementById('ctx-note').onclick = () => {
+  ctxMenu.style.display = 'none';
+  if (!pendingSelection) return;
+  openNoteComposer(pendingSelection);
   window.getSelection().removeAllRanges();
 };
 document.getElementById('ctx-speak').onclick = () => {
